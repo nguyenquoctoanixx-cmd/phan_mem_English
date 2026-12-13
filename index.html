@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>EnglishEasy – Học tiếng Anh dễ dàng (A2+)</title>
+  <meta name="description" content="Ứng dụng học tiếng Anh miễn phí cho người học từ trình độ A2 trở lên: từ vựng, ngữ pháp, đọc, nghe, nói." />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a href="#home" class="brand">English<span>Easy</span></a>
+    <div class="level-picker" role="group" aria-label="Chọn trình độ">
+      <button data-level="A2">A2</button>
+      <button data-level="B1">B1</button>
+      <button data-level="B2">B2</button>
+    </div>
+  </header>
+
+  <nav class="tabs" aria-label="Các phần học">
+    <a href="#home">🏠 Trang chủ</a>
+    <a href="#flashcards">🃏 Từ vựng</a>
+    <a href="#quiz">✅ Kiểm tra từ</a>
+    <a href="#grammar">📘 Ngữ pháp</a>
+    <a href="#reading">📖 Đọc hiểu</a>
+    <a href="#listening">🎧 Nghe</a>
+    <a href="#speaking">🎤 Nói</a>
+  </nav>
+
+  <main id="view" tabindex="-1"></main>
+
+  <footer class="foot">
+    Tiến độ được lưu ngay trên trình duyệt của bạn · <a href="#" id="reset">Xóa tiến độ</a>
+  </footer>
+
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
