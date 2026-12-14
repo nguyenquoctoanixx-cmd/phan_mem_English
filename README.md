@@ -10,10 +10,11 @@ Chạy hoàn toàn trên trình duyệt: không cần cài đặt, không cần 
 | Phần | Nội dung |
 |------|----------|
 | 🎯 **Xếp trình độ** | Bài kiểm tra 24 câu (A2 → C1), gợi ý trình độ phù hợp và chi tiết điểm từng bậc. |
-| 🃏 **Từ vựng** | 160 từ (40 từ/trình độ) chia theo chủ đề, có phát âm. Ôn theo phương pháp *lặp lại ngắt quãng*: từ đã nhớ quay lại sau 1, 3, 7, 14, 30 ngày. |
+| 🃏 **Từ vựng** | 1.211 từ (khoảng 300 từ mỗi trình độ A2, B1, B2, C1), chia theo chủ đề, có phiên âm, ví dụ và phát âm. Mỗi ngày học tối đa 20 từ mới. Ôn theo phương pháp *lặp lại ngắt quãng*: từ đã nhớ quay lại sau 1, 3, 7, 14, 30 ngày. Có ô tìm kiếm Anh ↔ Việt. |
+| 👆 **Chạm để dịch** | Chạm vào từ tiếng Anh để xem nghĩa tiếng Việt, phiên âm và nghe đọc; có nút dịch cả câu. Chạm vào câu tiếng Việt để xem câu tiếng Anh tương ứng. Từ có sẵn trong từ điển của app thì tra được khi không có mạng; từ khác được dịch tự động qua MyMemory (cần internet). |
 | ✅ **Kiểm tra từ** | Trắc nghiệm nghĩa và điền từ vào câu. |
-| 📘 **Ngữ pháp** | 22 chủ điểm, giải thích bằng tiếng Việt, câu mẫu, bài tập có lời giải. |
-| 📖 **Đọc hiểu** | 12 bài đọc (3 bài/trình độ); chạm vào từ bất kỳ để nghe cách đọc. |
+| 📘 **Ngữ pháp** | Đủ **12 thì tiếng Anh** (có bảng tổng hợp) và 22 chủ điểm. Mỗi bài trình bày **cấu trúc** (khẳng định, phủ định, nghi vấn), có giải nghĩa từng ví dụ, cách dùng, dấu hiệu nhận biết và lưu ý, sau đó mới vào phần luyện tập có lời giải. |
+| 📖 **Đọc hiểu** | 12 bài đọc (3 bài/trình độ); chạm vào từ bất kỳ để xem nghĩa và nghe cách đọc. |
 | 🎧 **Nghe** | 32 câu chép chính tả, có chế độ đọc chậm, tô màu từ đúng/sai. |
 | 🎤 **Nói** | 24 mẫu câu giao tiếp; đọc lại và được chấm độ chính xác (Chrome/Edge). |
 | 📚 **Thư viện** | Tài liệu IELTS đã sưu tầm (từ vựng, listening, đề thi thật, writing), tìm kiếm và đánh dấu đã học. |
@@ -40,7 +41,10 @@ Mọi bài học nằm trong thư mục [`js/data/`](js/data):
 
 | File | Nội dung |
 |------|----------|
-| `vocab.js` | Từ vựng: mỗi dòng `[từ, phiên âm, từ loại, nghĩa, câu ví dụ, chủ đề]` |
+| `vocab.js`, `vocab-a2.js` … `vocab-c1.js`, `vocab-extra.js` | Từ vựng: mỗi dòng `[từ, phiên âm, từ loại, nghĩa, câu ví dụ, chủ đề]` (`vocab-build.js` gộp lại) |
+| `tenses.js` | 12 thì: cấu trúc, cách dùng, dấu hiệu, lưu ý, bài tập |
+| `grammar-structure.js` | Bảng cấu trúc cho từng chủ điểm ngữ pháp |
+| `common-words.js` | Từ thông dụng (đại từ, giới từ…) để tra nghĩa khi không có mạng |
 | `grammar.js` | Chủ điểm ngữ pháp và câu hỏi (`answer` là vị trí đáp án đúng, bắt đầu từ 0) |
 | `reading.js` | Bài đọc và câu hỏi |
 | `practice.js` | Câu nghe, mẫu câu nói, bài kiểm tra xếp trình độ |

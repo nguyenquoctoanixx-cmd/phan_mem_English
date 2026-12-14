@@ -79,11 +79,37 @@
   function html(s) { $view.innerHTML = s; $view.focus({ preventScroll: true }); window.scrollTo(0, 0); }
   const on = (sel, fn) => { const el = document.getElementById(sel); if (el) el.onclick = fn; };
 
+  // Văn bản tiếng Anh chạm được: mỗi câu là .s, mỗi từ là .w (chạm vào để xem nghĩa tiếng Việt)
+  function enHTML(text) {
+    const sents = String(text).match(/[^.!?]+(?:[.!?]+|$)\s*/g) || [String(text)];
+    // Giữ nguyên khoảng trắng gốc (không làm "8 p.m." thành "8 p. m.")
+    return sents.map((sent) =>
+      `<span class="s">${sent.split(/([A-Za-z][A-Za-z'’-]*)/).map((t, i) => (i % 2 ? `<span class="w">${esc(t)}</span>` : esc(t))).join("")}</span>`,
+    ).join("");
+  }
+  // Văn bản tiếng Việt chạm được (dịch cả cụm sang tiếng Anh)
+  const viHTML = (text, en) => `<span class="vi-tr"${en ? ` data-en="${esc(en)}"` : ""}>${esc(text)}</span>`;
+
   // ---------- Lặp lại ngắt quãng ----------
+  const NEW_PER_DAY = 20; // số từ mới tối đa mỗi ngày, để không bị quá tải
   function cardState(id) { return state.cards[id] || { box: 0, due: 0 }; }
-  function dueCards() { const now = Date.now(); return byLevel(VOCAB).filter((w) => cardState(w.id).due <= now); }
+  const isNew = (w) => !state.cards[w.id];
+  function newLeftToday() { return Math.max(0, NEW_PER_DAY - (state.newToday && state.newToday.date === today() ? state.newToday.count : 0)); }
+  // Thẻ đến hạn ôn + tối đa NEW_PER_DAY từ mới mỗi ngày
+  function dueCards() {
+    const now = Date.now();
+    const list = byLevel(VOCAB);
+    const reviews = list.filter((w) => !isNew(w) && cardState(w.id).due <= now);
+    const fresh = list.filter(isNew).slice(0, newLeftToday());
+    return [...reviews, ...fresh];
+  }
   function learnedCount(level) { return VOCAB.filter((w) => w.level === level && cardState(w.id).box >= 2).length; }
-  function grade(id, remembered) {
+  // countNew = false: không tính vào giới hạn từ mới/ngày (vd. trả lời đúng trong bài kiểm tra từ)
+  function grade(id, remembered, countNew = true) {
+    if (countNew && !state.cards[id]) {
+      if (!state.newToday || state.newToday.date !== today()) state.newToday = { date: today(), count: 0 };
+      state.newToday.count++;
+    }
     const c = cardState(id);
     c.box = remembered ? Math.min(c.box + 1, INTERVALS.length - 1) : 0;
     c.due = remembered ? Date.now() + INTERVALS[c.box] * DAY : Date.now() + 60 * 1000;
@@ -144,20 +170,21 @@
         </div>
 
         <h2>Từ của ngày</h2>
-        <div class="card list-item" id="wod">
+        <div class="card list-item" style="cursor:default">
           <div>
-            <span style="font-size:1.4rem;font-weight:800">${esc(w.word)}</span>
+            <span style="font-size:1.4rem;font-weight:800">${enHTML(w.word)}</span>
             <span class="hint"> ${esc(w.ipa)} · ${esc(w.type)}</span>
-            <div style="color:var(--primary);font-weight:700">${esc(w.vi)}</div>
-            <div class="hint"><i>"${esc(w.example)}"</i></div>
+            <div style="color:var(--primary);font-weight:700">${viHTML(w.vi, w.word)}</div>
+            <div class="hint"><i>"${enHTML(w.example)}"</i></div>
           </div>
-          <span class="btn secondary small">🔊</span>
+          <button class="btn secondary small" id="wod">🔊</button>
         </div>
+        <p class="hint">💡 Mẹo: chạm vào <b>từ tiếng Anh</b> bất kỳ để xem nghĩa tiếng Việt, chạm vào <b>chữ tiếng Việt</b> để dịch sang tiếng Anh.</p>
 
         <h2>Luyện tập</h2>
         <div class="grid-2">
           ${action("flashcards", "c1", "🃏", "Ôn từ vựng", due ? `${due} thẻ đang chờ ôn` : "Đã ôn hết thẻ hôm nay")}
-          ${action("grammar", "c4", "📘", "Ngữ pháp", `${byLevel(GRAMMAR).length} chủ điểm, giải thích tiếng Việt`)}
+          ${action("grammar", "c4", "📘", "Ngữ pháp", `12 thì + ${byLevel(GRAMMAR).length} chủ điểm ${state.level}`)}
           ${action("reading", "c3", "📖", "Đọc hiểu", `${byLevel(READING).length} bài đọc`)}
           ${action("listening", "c6", "🎧", "Nghe & chép chính tả", `${byLevel(LISTENING).length} câu`)}
           ${action("speaking", "c5", "🎤", "Luyện nói", `${byLevel(PHRASES).length} mẫu câu giao tiếp`)}
@@ -194,17 +221,18 @@
         if (!queue.length) return wordList();
         const w = queue[0];
         const done = total - queue.length;
+        const fresh = isNew(w);
         html(`
           <h1>🃏 Từ vựng ${state.level}</h1>
-          <p class="sub">Nhìn từ, tự nhớ nghĩa, rồi chạm vào thẻ để kiểm tra.</p>
+          <p class="sub">Nhìn từ, tự nhớ nghĩa, rồi chạm vào thẻ để kiểm tra. Mỗi ngày học tối đa ${NEW_PER_DAY} từ mới, cộng với các từ đến hạn ôn.</p>
           <div class="progress"><div style="width:${(done / total) * 100}%"></div></div>
           <div class="card flash" id="card">
-            <span class="tag">${esc(w.topic)}</span>
+            <span class="tag">${fresh ? "✨ Từ mới" : "🔁 Ôn tập"} · ${esc(w.topic)}</span>
             <div class="word">${esc(w.word)}</div>
             <div class="ipa">${esc(w.ipa)} · ${esc(w.type)}</div>
             ${flipped ? `
-              <div class="meaning" style="margin-top:14px">${esc(w.vi)}</div>
-              <div class="example">"${esc(w.example)}"</div>`
+              <div class="meaning" style="margin-top:14px">${viHTML(w.vi, w.word)}</div>
+              <div class="example">"${enHTML(w.example)}"</div>`
             : `<p class="hint" style="margin-top:14px">👆 Chạm để xem nghĩa</p>`}
           </div>
           <div class="row">
@@ -223,25 +251,36 @@
         }
       }
 
-      function wordList(topic = "Tất cả") {
+      function wordList(topic = "Tất cả", query = "") {
         const all = byLevel(VOCAB);
         const topics = ["Tất cả", ...new Set(all.map((w) => w.topic))];
-        const list = topic === "Tất cả" ? all : all.filter((w) => w.topic === topic);
+        const q = query.trim().toLowerCase();
+        const list = all.filter((w) => (topic === "Tất cả" || w.topic === topic) &&
+          (!q || w.word.toLowerCase().includes(q) || w.vi.toLowerCase().includes(q)));
+        const left = newLeftToday();
         html(`
           <h1>🃏 Từ vựng ${state.level}</h1>
-          ${queue.length ? `<p class="sub">Còn ${queue.length} thẻ cần ôn. <a href="#flashcards" id="back">Tiếp tục ôn</a></p>`
+          ${queue.length ? `<p class="sub">Còn ${queue.length} thẻ cần ôn. <a href="#flashcards">Tiếp tục ôn</a></p>`
             : `<div class="card" style="text-align:center"><p style="font-size:2rem;margin:0">🎉</p>
-                <p><b>Hết thẻ cần ôn!</b> Các thẻ sẽ quay lại đúng lúc bạn sắp quên.</p>
+                <p><b>Xong phần học hôm nay!</b> ${left ? "" : `Bạn đã học đủ ${NEW_PER_DAY} từ mới hôm nay. `}Các thẻ sẽ quay lại đúng lúc bạn sắp quên.</p>
                 <a class="btn" href="#quiz">Làm bài kiểm tra từ</a></div>`}
           <h2>Danh sách từ (${all.length})</h2>
+          <input type="search" id="wsearch" placeholder="🔍 Tìm từ tiếng Anh hoặc nghĩa tiếng Việt..." value="${esc(query)}" />
+          <p></p>
           <div class="chips">${topics.map((t) => `<button class="chip ${t === topic ? "active" : ""}" data-topic="${esc(t)}">${esc(t)}</button>`).join("")}</div>
+          <p class="hint">${list.length} từ · chạm vào từ để xem nghĩa và nghe phát âm</p>
           ${list.map((w) => `
-            <div class="card list-item" data-say="${esc(w.word)}">
-              <div><b>${esc(w.word)}</b> <span class="hint">${esc(w.ipa)} · ${esc(w.type)}</span><div>${esc(w.vi)}</div></div>
+            <div class="card list-item" style="cursor:default">
+              <div><b>${enHTML(w.word)}</b> <span class="hint">${esc(w.ipa)} · ${esc(w.type)}</span>
+                <div>${viHTML(w.vi, w.word)}</div>
+                <div class="hint"><i>${enHTML(w.example)}</i></div></div>
               <span class="tag">${"★".repeat(cardState(w.id).box) || "mới"}</span>
             </div>`).join("")}`);
-        $view.querySelectorAll("[data-topic]").forEach((b) => (b.onclick = () => wordList(b.dataset.topic)));
-        $view.querySelectorAll("[data-say]").forEach((el) => (el.onclick = () => speak(el.dataset.say)));
+        $view.querySelectorAll("[data-topic]").forEach((b) => (b.onclick = () => wordList(b.dataset.topic, query)));
+        const search = document.getElementById("wsearch");
+        search.addEventListener("change", () => wordList(topic, search.value));
+        search.addEventListener("keydown", (e) => { if (e.key === "Enter") wordList(topic, search.value); });
+        if (query) search.focus();
       }
       render();
     },
@@ -267,7 +306,7 @@
       runQuiz({
         title: `✅ Kiểm tra từ vựng ${state.level}`,
         questions: qs,
-        onAnswer: (q, ok) => { if (ok) grade(q.word.id, true); },
+        onAnswer: (q, ok) => { if (ok) grade(q.word.id, true, false); },
         onFinish: (score) => addXP(Math.round(score * 20)),
         again: () => views.quiz(),
       });
@@ -275,22 +314,43 @@
 
     grammar() {
       const items = byLevel(GRAMMAR);
+      const tenseCard = (t) => `
+        <div class="card list-item" data-id="${t.id}">
+          <div><span class="tag">Thì ${t.tense}</span> <span class="tag">${t.level}</span>
+            <div style="margin-top:6px"><b>${esc(t.vi)}</b></div><div class="hint">${esc(t.title)}</div></div>
+          ${badge(t.id)}
+        </div>`;
       html(`
-        <h1>📘 Ngữ pháp ${state.level}</h1>
-        <p class="sub">Mỗi chủ điểm có giải thích ngắn bằng tiếng Việt và bài tập kèm lời giải.</p>
+        <h1>📘 Ngữ pháp</h1>
+        <p class="sub">Mỗi bài có <b>cấu trúc</b>, <b>cách dùng</b>, <b>dấu hiệu nhận biết</b> và ví dụ song ngữ. Đọc lý thuyết xong mới làm bài luyện tập.</p>
+
+        <h2>⏳ 12 thì tiếng Anh</h2>
+        <details class="card">
+          <summary><b>📋 Bảng tổng quan 12 thì</b> <span class="hint">(bấm để mở)</span></summary>
+          <div class="table-wrap"><table class="gtable">
+            <thead><tr><th>#</th><th>Thì</th><th>Khẳng định</th><th>Ví dụ</th></tr></thead>
+            <tbody>${TENSES.map((t) => `<tr><td>${t.tense}</td><td><b>${esc(t.vi)}</b><div class="hint">${esc(t.title)}</div></td>
+              <td><code>${esc(t.structure[0].form)}</code></td><td>${enHTML(t.structure[0].example)}</td></tr>`).join("")}</tbody>
+          </table></div>
+        </details>
+        <div class="grid-2">${TENSES.map(tenseCard).join("")}</div>
+
+        <h2>📚 Chủ điểm ngữ pháp ${state.level}</h2>
         ${items.map((g) => `
           <div class="card list-item" data-id="${g.id}">
-            <div><b>${esc(g.title)}</b><div class="hint">${g.questions.length} câu hỏi</div></div>
+            <div><b>${esc(g.title)}</b><div class="hint">Cấu trúc + ${g.questions.length} câu luyện tập</div></div>
             ${badge(g.id)}
-          </div>`).join("")}`);
-      $view.querySelectorAll("[data-id]").forEach((el) => (el.onclick = () => grammarLesson(items.find((g) => g.id === el.dataset.id))));
+          </div>`).join("")}
+        <p class="hint">Muốn xem chủ điểm của trình độ khác? Chọn A2 · B1 · B2 · C1 ở góc trên.</p>`);
+      $view.querySelectorAll("[data-id]").forEach((el) => (el.onclick = () =>
+        grammarLesson([...TENSES, ...GRAMMAR].find((g) => g.id === el.dataset.id))));
     },
 
     reading() {
       const items = byLevel(READING);
       html(`
         <h1>📖 Đọc hiểu ${state.level}</h1>
-        <p class="sub">Mẹo: chạm vào một từ trong bài để nghe cách đọc.</p>
+        <p class="sub">Mẹo: chạm vào một từ trong bài để xem nghĩa tiếng Việt và nghe cách đọc.</p>
         ${items.map((r) => `
           <div class="card list-item" data-id="${r.id}">
             <div><b>${esc(r.title)}</b><div class="hint">${r.text.split(" ").length} từ · ${r.questions.length} câu hỏi</div></div>
@@ -338,7 +398,7 @@
           document.getElementById("fb").innerHTML = `
             <div class="${ok ? "ok" : "no"}">${ok ? "✔ Chính xác!" : `Đúng ${Math.round(ratio * 100)}% các từ`}</div>
             <div class="diff" style="margin-top:6px">${diff}</div>
-            <div class="hint">Câu đúng: ${esc(item.text)}</div>`;
+            <div class="hint">Câu đúng: ${enHTML(item.text)}</div>`;
           document.getElementById("check").textContent = "Câu tiếp theo →";
         };
         on("check", check);
@@ -359,8 +419,8 @@
         ${items.map((p, idx) => `
           <div class="card">
             <span class="tag">${esc(p.situation)}</span>
-            <p style="font-size:1.15rem;margin:10px 0 2px"><b>${esc(p.en)}</b></p>
-            <p class="hint" style="margin:0 0 12px">${esc(p.vi)}</p>
+            <p style="font-size:1.15rem;margin:10px 0 2px"><b>${enHTML(p.en)}</b></p>
+            <p class="hint" style="margin:0 0 12px">${viHTML(p.vi, p.en)}</p>
             <div class="row">
               <button class="btn secondary small" data-say="${idx}">🔊 Nghe mẫu</button>
               ${SR ? `<button class="btn small" data-rec="${idx}">🎤 Nói</button>` : ""}
@@ -612,25 +672,75 @@
     return `<span class="tag">${s >= 0.6 ? "✔" : "↻"} ${Math.round(s * 100)}%</span>`;
   }
 
+  // Bảng cấu trúc của một bài ngữ pháp
+  function structureRows(g) {
+    return g.structure || GRAMMAR_STRUCTURE[g.id] || [];
+  }
+  function structureHTML(g) {
+    return structureRows(g).map((r) => `
+      <div class="srow">
+        <div class="slabel">${esc(r.label)}</div>
+        <div class="sform">${esc(r.form)}</div>
+        <div class="sex">${enHTML(r.example)}</div>
+        <div class="svi">${viHTML(r.vi, r.example)}</div>
+      </div>`).join("");
+  }
+
   function grammarLesson(g) {
+    const uses = g.uses || [];
+    const signals = g.signals ? g.signals.split(",").map((x) => x.trim()).filter(Boolean) : [];
+    html(`
+      <a href="#grammar" class="hint">← Quay lại Ngữ pháp</a>
+      <h1>${esc(g.vi || g.title)}</h1>
+      <p class="sub">${g.vi ? `${esc(g.title)} · ` : ""}<span class="tag">${g.level}</span> ${g.tense ? `<span class="tag">Thì ${g.tense}/12</span>` : ""}</p>
+
+      <div class="card"><div class="explain" style="margin:0">💡 ${esc(g.explain)}</div></div>
+
+      <h2>📐 Cấu trúc</h2>
+      <div class="card">${structureHTML(g)}
+        <p class="hint legend">Ký hiệu: <b>S</b> = chủ ngữ · <b>V</b> = động từ nguyên mẫu · <b>V(s/es)</b> = động từ thêm s/es ·
+        <b>V2/ed</b> = động từ quá khứ · <b>V3/ed</b> = quá khứ phân từ · <b>V-ing</b> = động từ thêm -ing · <b>O</b> = tân ngữ · <b>N</b> = danh từ</p>
+      </div>
+
+      ${uses.length ? `<h2>🎯 Cách dùng</h2>
+      <div class="card">${uses.map((u, i) => `
+        <div class="use"><b>${i + 1}. ${esc(u.use)}</b>
+          <div>${enHTML(u.example)}</div><div class="svi">${viHTML(u.vi, u.example)}</div></div>`).join("")}</div>` : ""}
+
+      ${!uses.length && g.pattern ? `<h2>✏️ Ví dụ</h2><div class="card">${enHTML(g.pattern)}</div>` : ""}
+
+      ${signals.length ? `<h2>🔎 Dấu hiệu nhận biết</h2>
+      <div class="card"><div class="chips" style="margin:0">${signals.map((x) => `<span class="chip">${enHTML(x)}</span>`).join("")}</div></div>` : ""}
+
+      ${g.notes && g.notes.length ? `<h2>⚠️ Lưu ý</h2>
+      <div class="card"><ul class="notes">${g.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></div>` : ""}
+
+      <div class="card" style="text-align:center">
+        <p style="margin-top:0">Đã nắm được cấu trúc? Hãy làm bài để ghi nhớ nhé!</p>
+        <button class="btn" id="practice">✍️ Bắt đầu luyện tập (${g.questions.length} câu) →</button>
+      </div>`);
+    on("practice", () => grammarPractice(g));
+  }
+
+  function grammarPractice(g) {
     runQuiz({
-      title: g.title,
-      intro: `<div class="explain">${esc(g.explain)}</div><p class="pattern">💡 ${esc(g.pattern)}</p>`,
+      title: `Luyện tập: ${g.vi || g.title}`,
+      intro: `<details><summary><b>📐 Xem lại cấu trúc</b></summary>${structureHTML(g)}</details>`,
+      keepIntro: true,
       questions: shuffle(g.questions).map((q) => {
         const opts = shuffle(q.options.map((o, i) => ({ o, i })));
         return { prompt: esc(q.q), options: opts.map((x) => x.o), answer: opts.findIndex((x) => x.i === q.answer), why: q.why };
       }),
       onFinish: (score) => { markDone(g.id, score); addXP(Math.round(score * 15)); },
-      again: () => grammarLesson(g),
+      again: () => grammarPractice(g),
       back: "#grammar",
     });
   }
 
   function readingLesson(r) {
-    const passage = r.text.split(/(\s+)/).map((t) => (/\s/.test(t) ? t : `<span class="w">${esc(t)}</span>`)).join("");
     runQuiz({
       title: r.title,
-      intro: `<div class="row" style="margin-bottom:10px"><button class="btn secondary small" id="readall">🔊 Nghe cả bài</button></div><div class="passage">${passage}</div>`,
+      intro: `<div class="row" style="margin-bottom:10px"><button class="btn secondary small" id="readall">🔊 Nghe cả bài</button></div><div class="passage">${enHTML(r.text)}</div><p class="hint" style="margin-bottom:0">💡 Chạm vào từ bất kỳ để xem nghĩa; bấm "Dịch cả câu" để hiểu cả câu.</p>`,
       keepIntro: true,
       questions: r.questions.map((q) => ({ prompt: esc(q.q), options: q.options, answer: q.answer })),
       onFinish: (score) => { markDone(r.id, score); addXP(Math.round(score * 15)); },
@@ -638,7 +748,6 @@
       back: "#reading",
       afterRender: () => {
         on("readall", () => speak(r.text));
-        $view.querySelectorAll(".passage .w").forEach((el) => (el.onclick = () => speak(el.textContent.replace(/[^\w'-]/g, ""))));
       },
     });
   }
@@ -720,10 +829,193 @@
     return { html: out, ratio: t.length ? dp[0][0] / Math.max(t.length, a.length) : 0 };
   }
 
+
+  // ---------- Chạm để dịch (song ngữ) ----------
+  // Tiếng Anh → tiếng Việt: tra từ điển có sẵn trong ứng dụng trước, không có thì dịch tự động (cần mạng).
+  // Tiếng Việt → tiếng Anh: dùng câu tiếng Anh gốc đi kèm (nếu có), không thì dịch tự động.
+  const TR_KEY = "englisheasy:tr";
+  let trCache = {};
+  try { trCache = JSON.parse(localStorage.getItem(TR_KEY)) || {}; } catch { trCache = {}; }
+  const VOCAB_BY_WORD = new Map(VOCAB.map((v) => [v.word.toLowerCase(), v]));
+  const MULTI = VOCAB.filter((v) => v.word.includes(" ")).map((v) => ({
+    v, tokens: v.word.toLowerCase().split(" "),
+    re: new RegExp(`\\b${v.word.split(" ").map((p) => p.replace(/[ey]$/, "") + "\\w*").join("\\s+")}`, "i"),
+  }));
+  const IRREGULAR = {
+    went: "go", gone: "go", was: "be", were: "be", been: "be", is: "be", are: "be", am: "be", had: "have", has: "have",
+    did: "do", done: "do", does: "do", made: "make", took: "take", taken: "take", saw: "see", seen: "see", came: "come",
+    got: "get", gave: "give", given: "give", bought: "buy", brought: "bring", thought: "think", told: "tell", said: "say",
+    found: "find", left: "leave", felt: "feel", kept: "keep", met: "meet", paid: "pay", sent: "send", spent: "spend",
+    sold: "sell", stole: "steal", stolen: "steal", won: "win", lost: "lose", wrote: "write", written: "write", ate: "eat",
+    eaten: "eat", drank: "drink", began: "begin", begun: "begin", knew: "know", known: "know", grew: "grow", grown: "grow",
+    fell: "fall", fallen: "fall", broke: "break", broken: "break", spoke: "speak", spoken: "speak", chose: "choose",
+    chosen: "choose", forgot: "forget", forgotten: "forget", understood: "understand", taught: "teach", caught: "catch",
+    ran: "run", sat: "sit", stood: "stand", slept: "sleep", built: "build", lent: "lend", led: "lead", drove: "drive",
+    driven: "drive", flew: "fly", flown: "fly", wore: "wear", worn: "wear", overcame: "overcome", undertook: "undertake",
+    children: "child", people: "person", men: "man", women: "woman", better: "good", best: "good", worse: "bad", worst: "bad",
+  };
+  function lemmas(word) {
+    const w = word.toLowerCase().replace(/’/g, "'").replace(/'s$/, "").replace(/^'+|'+$/g, "");
+    const c = [w];
+    if (IRREGULAR[w]) c.push(IRREGULAR[w]);
+    if (w.endsWith("ies")) c.push(w.slice(0, -3) + "y");
+    if (w.endsWith("es")) c.push(w.slice(0, -2));
+    if (w.endsWith("s")) c.push(w.slice(0, -1));
+    if (w.endsWith("ied")) c.push(w.slice(0, -3) + "y");
+    if (w.endsWith("ed")) { c.push(w.slice(0, -2), w.slice(0, -1)); if (/(.)\1ed$/.test(w)) c.push(w.slice(0, -3)); }
+    if (w.endsWith("ing")) {
+      const b = w.slice(0, -3);
+      c.push(b, b + "e");
+      if (/(.)\1$/.test(b)) c.push(b.slice(0, -1));
+      if (b.endsWith("y")) c.push(b.slice(0, -1) + "ie");
+    }
+    if (w.endsWith("est")) c.push(w.slice(0, -3), w.slice(0, -2));
+    if (w.endsWith("er")) c.push(w.slice(0, -2), w.slice(0, -1));
+    if (w.endsWith("ly")) c.push(w.slice(0, -2), w.slice(0, -3) + "le");
+    return [...new Set(c.filter(Boolean))];
+  }
+  function lookupLocal(word, sentence) {
+    const ls = lemmas(word);
+    const found = [];
+    const exact = ls.map((l) => VOCAB_BY_WORD.get(l)).find(Boolean);
+    if (exact) found.push(exact);
+    else {
+      // Từ thông dụng (đại từ, giới từ, trợ động từ…) trong từ điển nhỏ đi kèm
+      const cw = typeof COMMON_WORDS === "undefined" ? null
+        : [word.replace(/’/g, "'"), ...ls].map((l) => COMMON_WORDS[l] || COMMON_WORDS[l.toLowerCase()]).find(Boolean);
+      if (cw) found.push({ word: word === "I" || COMMON_WORDS[word] ? word : (ls.find((l) => COMMON_WORDS[l]) || word.toLowerCase()), ipa: "", type: "từ thông dụng", vi: cw, level: "A1" });
+    }
+    if (sentence) {
+      for (const m of MULTI) {
+        if (found.includes(m.v)) continue;
+        if (m.tokens.some((t) => ls.includes(t)) && m.re.test(sentence)) found.push(m.v);
+      }
+    }
+    return found.slice(0, 3);
+  }
+  function lookupVi(text) {
+    const t = text.trim().toLowerCase();
+    return VOCAB.filter((v) => v.vi.toLowerCase() === t || v.vi.toLowerCase().split(/[,;]\s*/).includes(t)).slice(0, 4);
+  }
+
+  async function translateOnline(text, from, to) {
+    const key = `${from}|${to}|${text}`;
+    if (trCache[key]) return trCache[key];
+    const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${from}%7C${to}`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    let out = data && data.responseData && data.responseData.translatedText;
+    if (!out || /MYMEMORY WARNING|QUERY LENGTH LIMIT|INVALID/i.test(out)) throw new Error("limit");
+    const ta = document.createElement("textarea");
+    ta.innerHTML = out;
+    out = ta.value;
+    trCache[key] = out;
+    const keys = Object.keys(trCache);
+    if (keys.length > 400) keys.slice(0, keys.length - 400).forEach((k) => delete trCache[k]);
+    try { localStorage.setItem(TR_KEY, JSON.stringify(trCache)); } catch { /* bộ nhớ đầy: bỏ qua */ }
+    return out;
+  }
+
+  const pop = document.createElement("div");
+  pop.id = "tr-pop";
+  pop.className = "tr-pop";
+  pop.hidden = true;
+  pop.setAttribute("role", "dialog");
+  pop.setAttribute("aria-label", "Dịch nhanh");
+  document.body.appendChild(pop);
+  let hl = null;
+  function closePop() {
+    pop.hidden = true;
+    if (hl) { hl.classList.remove("hl"); hl = null; }
+  }
+  const offlineMsg = `<span class="hint">Không dịch được lúc này. Hãy kiểm tra kết nối mạng rồi thử lại.</span>`;
+
+  function showEn(el) {
+    const word = el.textContent;
+    const sentEl = el.closest(".s");
+    const sentence = sentEl ? sentEl.textContent.trim() : "";
+    if (hl) hl.classList.remove("hl");
+    hl = el;
+    el.classList.add("hl");
+    const local = lookupLocal(word, sentence);
+    const head = local[0];
+    pop.innerHTML = `
+      <button class="tr-x" aria-label="Đóng">×</button>
+      <div class="tr-head"><b class="tr-word">${esc(word)}</b>
+        <span class="hint">${head && head.word.toLowerCase() === word.toLowerCase() ? esc(head.ipa) : ""}</span>
+        <button class="btn secondary small" data-speak="${esc(word)}">🔊</button></div>
+      <div class="tr-body">${local.length
+        ? local.map((v) => `<div class="tr-item"><b>${esc(v.word)}</b> <span class="hint">${v.ipa ? esc(v.ipa) + " · " : ""}${esc(v.type)}</span>
+            <span class="tag">${v.level}</span><div class="tr-mean">${esc(v.vi)}</div></div>`).join("")
+          + `<div class="hint tr-src">📗 Từ điển EnglishEasy</div>`
+        : `<div class="tr-mean" id="tr-auto">⏳ Đang dịch…</div><div class="hint tr-src">🌐 Dịch tự động (MyMemory)</div>`}</div>
+      ${sentence && sentence.split(/\s+/).length > 1 ? `
+        <div class="tr-sent" id="tr-sent"></div>
+        <div class="row"><button class="btn small" id="tr-sentbtn">Dịch cả câu</button>
+        <button class="btn secondary small" data-speak="${esc(sentence)}">🔊 Nghe cả câu</button></div>` : ""}`;
+    pop.hidden = false;
+    if (!local.length) {
+      translateOnline(word, "en", "vi")
+        .then((t) => { const b = document.getElementById("tr-auto"); if (b) b.textContent = t; })
+        .catch(() => { const b = document.getElementById("tr-auto"); if (b) b.innerHTML = offlineMsg; });
+    }
+    const sb = document.getElementById("tr-sentbtn");
+    if (sb) sb.onclick = () => {
+      const box = document.getElementById("tr-sent");
+      box.innerHTML = "⏳ Đang dịch cả câu…";
+      translateOnline(sentence, "en", "vi")
+        .then((t) => { box.innerHTML = `<b>Nghĩa cả câu:</b> ${esc(t)} <span class="hint">(dịch tự động)</span>`; })
+        .catch(() => { box.innerHTML = offlineMsg; });
+    };
+  }
+
+  function showVi(el) {
+    const text = el.textContent.trim();
+    const en = el.dataset.en;
+    if (hl) hl.classList.remove("hl");
+    hl = el;
+    el.classList.add("hl");
+    const matches = en ? [] : lookupVi(text);
+    pop.innerHTML = `
+      <button class="tr-x" aria-label="Đóng">×</button>
+      <div class="tr-head"><b class="tr-word">${esc(text)}</b> <span class="tag">VI → EN</span></div>
+      <div class="tr-body">${en
+        ? `<div class="tr-mean">${enHTML(en)}</div><div class="row"><button class="btn secondary small" data-speak="${esc(en)}">🔊 Nghe</button></div>
+           <div class="hint tr-src">📗 Câu tiếng Anh gốc</div>`
+        : matches.length
+          ? matches.map((v) => `<div class="tr-item"><b>${esc(v.word)}</b> <span class="hint">${esc(v.ipa)}</span> <span class="tag">${v.level}</span>
+              <button class="btn secondary small" data-speak="${esc(v.word)}">🔊</button></div>`).join("") + `<div class="hint tr-src">📗 Từ điển EnglishEasy</div>`
+          : `<div class="tr-mean" id="tr-auto">⏳ Đang dịch…</div><div class="hint tr-src">🌐 Dịch tự động (MyMemory)</div>`}</div>`;
+    pop.hidden = false;
+    if (!en && !matches.length) {
+      translateOnline(text, "vi", "en")
+        .then((t) => {
+          const b = document.getElementById("tr-auto");
+          if (b) b.innerHTML = `${esc(t)} <button class="btn secondary small" data-speak="${esc(t)}">🔊</button>`;
+        })
+        .catch(() => { const b = document.getElementById("tr-auto"); if (b) b.innerHTML = offlineMsg; });
+    }
+  }
+
+  document.addEventListener("click", (e) => {
+    const sp = e.target.closest("[data-speak]");
+    if (sp && pop.contains(sp)) { speak(sp.dataset.speak); return; }
+    if (e.target.closest(".tr-x")) { closePop(); return; }
+    if (pop.contains(e.target) && !e.target.closest(".w")) return;
+    const w = e.target.closest(".w");
+    if (w) { showEn(w); return; }
+    const v = e.target.closest(".vi-tr");
+    if (v) { showVi(v); return; }
+    closePop();
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePop(); });
+
   // ---------- Điều hướng ----------
   function route() {
     const name = (location.hash || "#home").slice(1);
     if ("speechSynthesis" in window) speechSynthesis.cancel();
+    closePop();
     (views[name] || views.home)();
     document.querySelectorAll(".sidenav a").forEach((a) => a.classList.toggle("active", a.getAttribute("href") === `#${views[name] ? name : "home"}`));
   }

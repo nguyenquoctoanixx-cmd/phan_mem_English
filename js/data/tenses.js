@@ -1,0 +1,333 @@
+// 12 thì tiếng Anh. Mỗi thì gồm: cấu trúc (khẳng định / phủ định / nghi vấn), cách dùng,
+// dấu hiệu nhận biết, lưu ý và câu hỏi luyện tập (answer = vị trí đáp án đúng, từ 0).
+// Ký hiệu: S = chủ ngữ, V = động từ nguyên mẫu, V-s/es = động từ thêm s/es,
+// V2/ed = động từ quá khứ, V3/ed = quá khứ phân từ, O = tân ngữ.
+
+const TENSES = [
+  {
+    id: "t01-present-simple", tense: 1, level: "A2", title: "Present Simple", vi: "Thì hiện tại đơn",
+    explain: "Diễn tả thói quen, sự thật hiển nhiên, lịch trình cố định và trạng thái ở hiện tại.",
+    structure: [
+      { label: "Khẳng định", form: "S + V(s/es) + O", example: "She works in a bank.", vi: "Cô ấy làm việc ở ngân hàng." },
+      { label: "Phủ định", form: "S + do/does + not + V", example: "He doesn't eat meat.", vi: "Anh ấy không ăn thịt." },
+      { label: "Nghi vấn", form: "Do/Does + S + V?", example: "Do you speak English?", vi: "Bạn có nói tiếng Anh không?" },
+      { label: "Với động từ to be", form: "S + am/is/are + …", example: "They are students.", vi: "Họ là sinh viên." },
+    ],
+    uses: [
+      { use: "Thói quen, hành động lặp lại", example: "I get up at six every day.", vi: "Tôi dậy lúc 6 giờ mỗi ngày." },
+      { use: "Sự thật hiển nhiên, chân lý", example: "The sun rises in the east.", vi: "Mặt trời mọc ở hướng đông." },
+      { use: "Lịch trình, thời gian biểu cố định", example: "The train leaves at 8 p.m.", vi: "Tàu rời ga lúc 8 giờ tối." },
+      { use: "Trạng thái, cảm xúc, sở thích", example: "She loves music.", vi: "Cô ấy yêu âm nhạc." },
+    ],
+    signals: "always, usually, often, sometimes, rarely, never, every day/week, once a week, on Mondays",
+    notes: [
+      "Chủ ngữ là he/she/it/danh từ số ít → động từ thêm -s/-es (works, watches, goes, studies).",
+      "Thêm -es khi động từ tận cùng bằng -o, -s, -x, -ch, -sh, -z (goes, fixes, washes).",
+      "Phụ âm + y → ies (study → studies); nguyên âm + y giữ nguyên (play → plays).",
+    ],
+    questions: [
+      { q: "My brother ___ football every Sunday.", options: ["play", "plays", "is playing"], answer: 1, why: "Thói quen, chủ ngữ số ít → plays." },
+      { q: "Water ___ at 0°C.", options: ["freezes", "freeze", "is freezing"], answer: 0, why: "Sự thật hiển nhiên → freezes." },
+      { q: "___ your sister live in Hanoi?", options: ["Do", "Does", "Is"], answer: 1, why: "Chủ ngữ số ít (your sister) → Does." },
+      { q: "They ___ like horror films.", options: ["doesn't", "don't", "aren't"], answer: 1, why: "Chủ ngữ số nhiều → don't." },
+      { q: "The bus ___ at 7:30 tomorrow morning.", options: ["leave", "leaves", "will leaving"], answer: 1, why: "Lịch trình cố định dùng hiện tại đơn → leaves." },
+      { q: "She ___ English very well.", options: ["studys", "studies", "study"], answer: 1, why: "Phụ âm + y → ies: studies." },
+    ],
+  },
+  {
+    id: "t02-present-continuous", tense: 2, level: "A2", title: "Present Continuous", vi: "Thì hiện tại tiếp diễn",
+    explain: "Diễn tả hành động đang xảy ra tại thời điểm nói, sự việc tạm thời hoặc kế hoạch đã sắp xếp trong tương lai gần.",
+    structure: [
+      { label: "Khẳng định", form: "S + am/is/are + V-ing", example: "I am reading a book.", vi: "Tôi đang đọc sách." },
+      { label: "Phủ định", form: "S + am/is/are + not + V-ing", example: "She isn't watching TV.", vi: "Cô ấy không đang xem TV." },
+      { label: "Nghi vấn", form: "Am/Is/Are + S + V-ing?", example: "Are they playing outside?", vi: "Họ đang chơi ở ngoài à?" },
+    ],
+    uses: [
+      { use: "Hành động đang xảy ra lúc nói", example: "Look! It's raining.", vi: "Nhìn kìa! Trời đang mưa." },
+      { use: "Sự việc tạm thời trong giai đoạn này", example: "I'm staying with my aunt this month.", vi: "Tháng này tôi đang ở nhờ nhà dì." },
+      { use: "Kế hoạch đã sắp xếp (tương lai gần)", example: "We're meeting Lan tomorrow.", vi: "Ngày mai chúng tôi gặp Lan." },
+      { use: "Phàn nàn với 'always'", example: "He's always losing his keys!", vi: "Anh ta cứ làm mất chìa khóa suốt!" },
+    ],
+    signals: "now, right now, at the moment, at present, Look!, Listen!, Be quiet!, today, this week",
+    notes: [
+      "Động từ chỉ trạng thái thường không dùng tiếp diễn: know, like, love, want, need, believe, understand, own.",
+      "Quy tắc thêm -ing: bỏ -e (make → making), gấp đôi phụ âm cuối (run → running, sit → sitting), -ie → -ying (lie → lying).",
+    ],
+    questions: [
+      { q: "Be quiet! The baby ___.", options: ["sleeps", "is sleeping", "sleep"], answer: 1, why: "'Be quiet!' → đang xảy ra → is sleeping." },
+      { q: "What ___ you ___ at the moment?", options: ["do / do", "are / doing", "is / doing"], answer: 1, why: "'at the moment' → are you doing." },
+      { q: "I ___ the answer.", options: ["am knowing", "know", "knowing"], answer: 1, why: "'know' là động từ trạng thái, không dùng tiếp diễn." },
+      { q: "We ___ to Da Lat next Friday. We've booked the hotel.", options: ["go", "are going", "goes"], answer: 1, why: "Kế hoạch đã sắp xếp → are going." },
+      { q: "She ___ in front of the door.", options: ["is siting", "is sitting", "sits now"], answer: 1, why: "sit → sitting (gấp đôi phụ âm t)." },
+      { q: "They ___ English this year.", options: ["are learning", "learns", "is learn"], answer: 0, why: "Sự việc tạm thời trong giai đoạn này → are learning." },
+    ],
+  },
+  {
+    id: "t03-present-perfect", tense: 3, level: "B1", title: "Present Perfect", vi: "Thì hiện tại hoàn thành",
+    explain: "Diễn tả hành động đã xảy ra nhưng không rõ thời điểm, kinh nghiệm, hoặc hành động bắt đầu trong quá khứ và kéo dài đến hiện tại.",
+    structure: [
+      { label: "Khẳng định", form: "S + have/has + V3/ed", example: "I have visited Japan.", vi: "Tôi đã từng đến Nhật Bản." },
+      { label: "Phủ định", form: "S + have/has + not + V3/ed", example: "She hasn't finished yet.", vi: "Cô ấy vẫn chưa xong." },
+      { label: "Nghi vấn", form: "Have/Has + S + V3/ed?", example: "Have you ever eaten durian?", vi: "Bạn đã bao giờ ăn sầu riêng chưa?" },
+    ],
+    uses: [
+      { use: "Kinh nghiệm (đã từng / chưa từng)", example: "I've never seen snow.", vi: "Tôi chưa bao giờ thấy tuyết." },
+      { use: "Kéo dài từ quá khứ đến hiện tại", example: "They have lived here since 2015.", vi: "Họ sống ở đây từ năm 2015." },
+      { use: "Vừa mới xảy ra, kết quả còn ở hiện tại", example: "I've just lost my keys.", vi: "Tôi vừa làm mất chìa khóa." },
+      { use: "Số lần làm việc gì cho đến nay", example: "She has read this book three times.", vi: "Cô ấy đã đọc cuốn này ba lần." },
+    ],
+    signals: "ever, never, just, already, yet, recently, lately, so far, since + mốc, for + khoảng thời gian, several times",
+    notes: [
+      "since + mốc thời gian (since 2020, since Monday); for + khoảng thời gian (for 3 years, for a week).",
+      "Không dùng với thời điểm cụ thể đã kết thúc (yesterday, last year, in 2019) → dùng quá khứ đơn.",
+      "'yet' dùng trong câu phủ định và nghi vấn, đặt cuối câu; 'already' thường trong câu khẳng định.",
+    ],
+    questions: [
+      { q: "I ___ this film before.", options: ["see", "have seen", "saw yesterday"], answer: 1, why: "Kinh nghiệm, không có thời điểm → have seen." },
+      { q: "She has worked here ___ five years.", options: ["since", "for", "in"], answer: 1, why: "for + khoảng thời gian." },
+      { q: "They have known each other ___ 2010.", options: ["for", "since", "from"], answer: 1, why: "since + mốc thời gian." },
+      { q: "Have you finished your homework ___?", options: ["already", "yet", "just"], answer: 1, why: "Câu hỏi → yet ở cuối câu." },
+      { q: "He ___ to London three times.", options: ["has been", "was", "is"], answer: 0, why: "Số lần đến nay → has been." },
+      { q: "We ___ dinner yet.", options: ["haven't had", "didn't have", "don't have"], answer: 0, why: "'yet' + phủ định → haven't had." },
+    ],
+  },
+  {
+    id: "t04-present-perfect-continuous", tense: 4, level: "B1", title: "Present Perfect Continuous", vi: "Thì hiện tại hoàn thành tiếp diễn",
+    explain: "Nhấn mạnh quá trình, khoảng thời gian của hành động bắt đầu trong quá khứ và vẫn đang tiếp diễn (hoặc vừa dừng, để lại dấu hiệu).",
+    structure: [
+      { label: "Khẳng định", form: "S + have/has + been + V-ing", example: "I have been waiting for an hour.", vi: "Tôi đã chờ suốt một tiếng rồi." },
+      { label: "Phủ định", form: "S + have/has + not + been + V-ing", example: "She hasn't been sleeping well.", vi: "Dạo này cô ấy ngủ không ngon." },
+      { label: "Nghi vấn", form: "Have/Has + S + been + V-ing?", example: "How long have you been learning English?", vi: "Bạn học tiếng Anh được bao lâu rồi?" },
+    ],
+    uses: [
+      { use: "Hành động kéo dài đến hiện tại, nhấn mạnh thời gian", example: "It has been raining all day.", vi: "Trời mưa suốt cả ngày." },
+      { use: "Hành động vừa dừng, còn để lại dấu hiệu", example: "Your eyes are red. Have you been crying?", vi: "Mắt bạn đỏ quá. Bạn vừa khóc à?" },
+    ],
+    signals: "for, since, all day, all morning, how long, lately, recently",
+    notes: [
+      "Hiện tại hoàn thành nhấn mạnh kết quả (I've written 3 emails); hiện tại hoàn thành tiếp diễn nhấn mạnh quá trình (I've been writing emails all morning).",
+      "Không dùng với động từ trạng thái: I've known her for years (không nói 'have been knowing').",
+    ],
+    questions: [
+      { q: "I ___ for you for two hours!", options: ["have been waiting", "am waiting", "waited"], answer: 0, why: "Kéo dài đến hiện tại, nhấn mạnh thời gian → have been waiting." },
+      { q: "How long ___ you been studying here?", options: ["do", "have", "are"], answer: 1, why: "Cấu trúc: How long have you been + V-ing." },
+      { q: "She's tired because she ___ all day.", options: ["has been working", "works", "is worked"], answer: 0, why: "Hành động kéo dài, để lại kết quả (mệt) → has been working." },
+      { q: "I ___ him since we were children.", options: ["have been knowing", "have known", "am knowing"], answer: 1, why: "'know' là động từ trạng thái → have known." },
+      { q: "It ___ since this morning.", options: ["has been snowing", "snows", "snowed"], answer: 0, why: "'since this morning', kéo dài đến nay → has been snowing." },
+      { q: "They ___ been playing games all afternoon.", options: ["has", "have", "are"], answer: 1, why: "Chủ ngữ số nhiều → have been." },
+    ],
+  },
+  {
+    id: "t05-past-simple", tense: 5, level: "A2", title: "Past Simple", vi: "Thì quá khứ đơn",
+    explain: "Diễn tả hành động đã xảy ra và kết thúc tại một thời điểm xác định trong quá khứ.",
+    structure: [
+      { label: "Khẳng định", form: "S + V2/ed + O", example: "We visited Hue last year.", vi: "Năm ngoái chúng tôi đã đến Huế." },
+      { label: "Phủ định", form: "S + did not (didn't) + V", example: "I didn't go to school yesterday.", vi: "Hôm qua tôi không đi học." },
+      { label: "Nghi vấn", form: "Did + S + V?", example: "Did you call him?", vi: "Bạn đã gọi cho anh ấy chưa?" },
+      { label: "Với to be", form: "S + was/were + …", example: "She was tired.", vi: "Cô ấy đã mệt." },
+    ],
+    uses: [
+      { use: "Hành động đã kết thúc, có thời điểm rõ ràng", example: "I met her in 2020.", vi: "Tôi gặp cô ấy năm 2020." },
+      { use: "Chuỗi hành động nối tiếp trong quá khứ", example: "He came home, had dinner and went to bed.", vi: "Anh ấy về nhà, ăn tối rồi đi ngủ." },
+      { use: "Thói quen trong quá khứ", example: "When I was young, I walked to school.", vi: "Hồi nhỏ, tôi đi bộ đến trường." },
+    ],
+    signals: "yesterday, last night/week/year, ago, in 2010, when I was a child, then",
+    notes: [
+      "Động từ có quy tắc thêm -ed (work → worked); bất quy tắc phải học thuộc (go → went, see → saw, buy → bought).",
+      "Sau did / didn't luôn dùng động từ nguyên mẫu: Did you go? (không nói 'Did you went?').",
+      "I/he/she/it → was; you/we/they → were.",
+    ],
+    questions: [
+      { q: "I ___ to the cinema last night.", options: ["go", "went", "have gone"], answer: 1, why: "'last night' → quá khứ đơn: went." },
+      { q: "She ___ her homework two hours ago.", options: ["finished", "has finished", "finishes"], answer: 0, why: "'ago' → finished." },
+      { q: "___ you see the match yesterday?", options: ["Do", "Did", "Have"], answer: 1, why: "Câu hỏi quá khứ đơn → Did." },
+      { q: "They ___ at home last weekend.", options: ["was", "were", "are"], answer: 1, why: "They → were." },
+      { q: "He didn't ___ anything.", options: ["bought", "buy", "buys"], answer: 1, why: "Sau didn't → V nguyên mẫu: buy." },
+      { q: "We ___ a lot of photos on our trip.", options: ["taked", "took", "take"], answer: 1, why: "take → took (bất quy tắc)." },
+    ],
+  },
+  {
+    id: "t06-past-continuous", tense: 6, level: "A2", title: "Past Continuous", vi: "Thì quá khứ tiếp diễn",
+    explain: "Diễn tả hành động đang diễn ra tại một thời điểm trong quá khứ, hoặc đang diễn ra thì bị hành động khác xen vào.",
+    structure: [
+      { label: "Khẳng định", form: "S + was/were + V-ing", example: "I was cooking at 7 p.m.", vi: "Lúc 7 giờ tối tôi đang nấu ăn." },
+      { label: "Phủ định", form: "S + was/were + not + V-ing", example: "They weren't listening.", vi: "Họ đã không lắng nghe." },
+      { label: "Nghi vấn", form: "Was/Were + S + V-ing?", example: "Were you sleeping when I called?", vi: "Khi tôi gọi bạn đang ngủ à?" },
+    ],
+    uses: [
+      { use: "Đang xảy ra tại một thời điểm trong quá khứ", example: "At 9 o'clock last night, I was studying.", vi: "Lúc 9 giờ tối qua tôi đang học bài." },
+      { use: "Đang xảy ra thì bị hành động khác xen vào", example: "I was walking home when it started to rain.", vi: "Tôi đang đi bộ về nhà thì trời bắt đầu mưa." },
+      { use: "Hai hành động xảy ra song song", example: "While Mum was cooking, Dad was reading.", vi: "Trong khi mẹ nấu ăn thì bố đọc sách." },
+    ],
+    signals: "at 8 p.m. yesterday, at this time last week, while, when, all day yesterday",
+    notes: [
+      "Hành động dài (đang diễn ra) → quá khứ tiếp diễn; hành động ngắn xen vào → quá khứ đơn.",
+      "while + quá khứ tiếp diễn; when + quá khứ đơn (thường gặp).",
+    ],
+    questions: [
+      { q: "I ___ TV when the phone rang.", options: ["watched", "was watching", "am watching"], answer: 1, why: "Hành động đang diễn ra thì bị xen vào → was watching." },
+      { q: "While she ___, he was cleaning the house.", options: ["was cooking", "cooked", "cooks"], answer: 0, why: "Hai hành động song song với while → was cooking." },
+      { q: "What ___ you doing at 10 p.m. yesterday?", options: ["did", "were", "was"], answer: 1, why: "you → were." },
+      { q: "They were playing football when it ___ to rain.", options: ["was starting", "started", "starts"], answer: 1, why: "Hành động ngắn xen vào → started." },
+      { q: "At this time last year, we ___ in Singapore.", options: ["were living", "lived now", "are living"], answer: 0, why: "Thời điểm cụ thể trong quá khứ → were living." },
+      { q: "He ___ attention, so he missed the instructions.", options: ["wasn't paying", "didn't paying", "isn't paying"], answer: 0, why: "Phủ định quá khứ tiếp diễn → wasn't paying." },
+    ],
+  },
+  {
+    id: "t07-past-perfect", tense: 7, level: "B1", title: "Past Perfect", vi: "Thì quá khứ hoàn thành",
+    explain: "Diễn tả hành động đã xảy ra và hoàn tất TRƯỚC một hành động hoặc thời điểm khác trong quá khứ (\"quá khứ của quá khứ\").",
+    structure: [
+      { label: "Khẳng định", form: "S + had + V3/ed", example: "The film had started when we arrived.", vi: "Bộ phim đã bắt đầu khi chúng tôi đến." },
+      { label: "Phủ định", form: "S + had not (hadn't) + V3/ed", example: "I hadn't seen snow before that trip.", vi: "Trước chuyến đi đó tôi chưa từng thấy tuyết." },
+      { label: "Nghi vấn", form: "Had + S + V3/ed?", example: "Had you eaten before you came?", vi: "Bạn đã ăn trước khi đến chưa?" },
+    ],
+    uses: [
+      { use: "Hành động xảy ra trước một hành động khác trong quá khứ", example: "When I got to the station, the train had left.", vi: "Khi tôi đến ga thì tàu đã đi mất rồi." },
+      { use: "Hành động xảy ra trước một mốc thời gian trong quá khứ", example: "By 2020, she had written three books.", vi: "Tính đến năm 2020, cô ấy đã viết được ba cuốn sách." },
+      { use: "Trong câu điều kiện loại 3 và câu ước về quá khứ", example: "If I had known, I would have helped.", vi: "Nếu tôi biết thì tôi đã giúp rồi." },
+    ],
+    signals: "before, after, by the time, by + mốc quá khứ, when, already, until then",
+    notes: [
+      "Hành động xảy ra TRƯỚC → quá khứ hoàn thành; hành động xảy ra SAU → quá khứ đơn.",
+      "After + had V3, S + V2: After she had finished, she went home.",
+    ],
+    questions: [
+      { q: "When we arrived, the party ___.", options: ["already ended", "had already ended", "has already ended"], answer: 1, why: "Bữa tiệc kết thúc trước khi chúng tôi đến → had already ended." },
+      { q: "She ___ the email before she left the office.", options: ["had sent", "has sent", "sends"], answer: 0, why: "Gửi email xảy ra trước khi rời văn phòng → had sent." },
+      { q: "By the time I got home, my family ___ dinner.", options: ["had eaten", "eat", "have eaten"], answer: 0, why: "'By the time' + quá khứ → had eaten." },
+      { q: "After he ___ his homework, he watched TV.", options: ["finishes", "had finished", "has finished"], answer: 1, why: "Hành động trước → had finished." },
+      { q: "I ___ never flown before I went to Bangkok.", options: ["have", "had", "was"], answer: 1, why: "Kinh nghiệm tính đến một thời điểm quá khứ → had never flown." },
+      { q: "___ they met before the conference?", options: ["Had", "Have", "Did"], answer: 0, why: "Trước một sự kiện quá khứ → Had they met." },
+    ],
+  },
+  {
+    id: "t08-past-perfect-continuous", tense: 8, level: "B2", title: "Past Perfect Continuous", vi: "Thì quá khứ hoàn thành tiếp diễn",
+    explain: "Nhấn mạnh quá trình, khoảng thời gian của một hành động kéo dài liên tục cho đến trước một thời điểm/hành động khác trong quá khứ.",
+    structure: [
+      { label: "Khẳng định", form: "S + had + been + V-ing", example: "I had been working for hours when she called.", vi: "Tôi đã làm việc liền mấy tiếng thì cô ấy gọi." },
+      { label: "Phủ định", form: "S + had not + been + V-ing", example: "He hadn't been sleeping well before the exam.", vi: "Trước kỳ thi anh ấy đã ngủ không ngon suốt một thời gian." },
+      { label: "Nghi vấn", form: "Had + S + been + V-ing?", example: "How long had you been waiting?", vi: "Bạn đã chờ bao lâu rồi (tính đến lúc đó)?" },
+    ],
+    uses: [
+      { use: "Hành động kéo dài đến trước một thời điểm trong quá khứ", example: "They had been living in Hue for ten years before they moved.", vi: "Họ đã sống ở Huế mười năm trước khi chuyển đi." },
+      { use: "Giải thích nguyên nhân của một tình trạng trong quá khứ", example: "The ground was wet because it had been raining.", vi: "Mặt đất ướt vì trời đã mưa suốt." },
+    ],
+    signals: "for, since, how long, before, until, when, by the time",
+    notes: [
+      "Giống hiện tại hoàn thành tiếp diễn nhưng mốc thời gian lùi về quá khứ.",
+      "Không dùng với động từ trạng thái (know, own, believe…).",
+    ],
+    questions: [
+      { q: "She was tired because she ___ all night.", options: ["had been studying", "has been studying", "studies"], answer: 0, why: "Nguyên nhân của tình trạng trong quá khứ → had been studying." },
+      { q: "We ___ for an hour when the bus finally came.", options: ["had been waiting", "were wait", "have waited"], answer: 0, why: "Kéo dài đến khi xe buýt đến → had been waiting." },
+      { q: "How long ___ he been working there before he quit?", options: ["has", "had", "did"], answer: 1, why: "Trước một sự kiện quá khứ → had he been working." },
+      { q: "Her eyes were red. She ___.", options: ["had been crying", "has cried", "cries"], answer: 0, why: "Dấu hiệu còn lại trong quá khứ → had been crying." },
+      { q: "They had been ___ for years before they got married.", options: ["date", "dating", "dated"], answer: 1, why: "had been + V-ing → dating." },
+      { q: "I ___ him for years before we became friends.", options: ["had been knowing", "had known", "have known"], answer: 1, why: "'know' là động từ trạng thái → had known." },
+    ],
+  },
+  {
+    id: "t09-future-simple", tense: 9, level: "A2", title: "Future Simple", vi: "Thì tương lai đơn",
+    explain: "Diễn tả quyết định tức thời lúc nói, lời hứa, đề nghị, dự đoán không có căn cứ chắc chắn về tương lai.",
+    structure: [
+      { label: "Khẳng định", form: "S + will + V", example: "I will call you tomorrow.", vi: "Ngày mai tôi sẽ gọi cho bạn." },
+      { label: "Phủ định", form: "S + will not (won't) + V", example: "She won't come to the party.", vi: "Cô ấy sẽ không đến bữa tiệc." },
+      { label: "Nghi vấn", form: "Will + S + V?", example: "Will you help me?", vi: "Bạn sẽ giúp tôi chứ?" },
+      { label: "Dự định có kế hoạch", form: "S + am/is/are + going to + V", example: "We're going to buy a car.", vi: "Chúng tôi định mua ô tô." },
+    ],
+    uses: [
+      { use: "Quyết định ngay lúc nói", example: "It's cold. I'll close the window.", vi: "Lạnh quá. Tôi sẽ đóng cửa sổ." },
+      { use: "Lời hứa, đề nghị, yêu cầu", example: "I'll always love you.", vi: "Anh sẽ luôn yêu em." },
+      { use: "Dự đoán (thường kèm think, hope, probably)", example: "I think it will rain tomorrow.", vi: "Tôi nghĩ mai trời sẽ mưa." },
+      { use: "be going to: kế hoạch đã định / dự đoán có căn cứ", example: "Look at the clouds! It's going to rain.", vi: "Nhìn mây kìa! Trời sắp mưa rồi." },
+    ],
+    signals: "tomorrow, next week/year, soon, in the future, I think, probably, perhaps",
+    notes: [
+      "will dùng cho mọi chủ ngữ; 'shall' dùng với I/we trong lời đề nghị: Shall we go?",
+      "Phân biệt: will = quyết định tức thời; be going to = kế hoạch có từ trước hoặc dự đoán có bằng chứng.",
+    ],
+    questions: [
+      { q: "A: I'm thirsty. B: I ___ get you some water.", options: ["will", "am going to", "am"], answer: 0, why: "Quyết định ngay lúc nói → will." },
+      { q: "I think she ___ pass the exam.", options: ["will", "is", "does"], answer: 0, why: "Dự đoán với 'I think' → will." },
+      { q: "We ___ visit Japan next summer. We've already booked the flights.", options: ["will", "are going to", "go to"], answer: 1, why: "Kế hoạch đã định → are going to." },
+      { q: "Don't worry. I ___ tell anyone.", options: ["won't", "don't", "am not"], answer: 0, why: "Lời hứa phủ định → won't." },
+      { q: "___ you marry me?", options: ["Do", "Will", "Are"], answer: 1, why: "Lời đề nghị/yêu cầu → Will you." },
+      { q: "Look at that car! It ___ crash!", options: ["will", "is going to", "goes to"], answer: 1, why: "Dự đoán có bằng chứng trước mắt → is going to." },
+    ],
+  },
+  {
+    id: "t10-future-continuous", tense: 10, level: "B1", title: "Future Continuous", vi: "Thì tương lai tiếp diễn",
+    explain: "Diễn tả hành động sẽ đang diễn ra tại một thời điểm cụ thể trong tương lai.",
+    structure: [
+      { label: "Khẳng định", form: "S + will + be + V-ing", example: "At 8 p.m. tomorrow, I will be watching the match.", vi: "8 giờ tối mai tôi sẽ đang xem trận đấu." },
+      { label: "Phủ định", form: "S + will not + be + V-ing", example: "She won't be working next week.", vi: "Tuần sau cô ấy sẽ không làm việc." },
+      { label: "Nghi vấn", form: "Will + S + be + V-ing?", example: "Will you be using the car tonight?", vi: "Tối nay bạn có dùng xe không?" },
+    ],
+    uses: [
+      { use: "Đang diễn ra tại một thời điểm trong tương lai", example: "This time next week, we'll be lying on the beach.", vi: "Giờ này tuần sau chúng tôi sẽ đang nằm trên bãi biển." },
+      { use: "Hỏi lịch sự về kế hoạch của người khác", example: "Will you be coming to the meeting?", vi: "Anh/chị sẽ đến dự cuộc họp chứ?" },
+    ],
+    signals: "at this time tomorrow, at 9 a.m. next Monday, this time next week/year, when + hiện tại đơn",
+    notes: [
+      "Hành động ngắn xen vào dùng hiện tại đơn: When you arrive, I'll be waiting.",
+    ],
+    questions: [
+      { q: "At 10 a.m. tomorrow, I ___ an exam.", options: ["will be taking", "will take", "take"], answer: 0, why: "Đang diễn ra tại thời điểm tương lai → will be taking." },
+      { q: "This time next year, she ___ in Australia.", options: ["will be studying", "studies", "is study"], answer: 0, why: "'This time next year' → will be studying." },
+      { q: "When you arrive, we ___ dinner.", options: ["will be having", "have", "had"], answer: 0, why: "Hành động đang diễn ra khi bạn đến → will be having." },
+      { q: "___ you be using your laptop this evening?", options: ["Are", "Will", "Do"], answer: 1, why: "Will + S + be + V-ing." },
+      { q: "Don't call at 9 – I ___ my children to bed.", options: ["will be putting", "put", "have put"], answer: 0, why: "Đang làm việc gì lúc 9 giờ → will be putting." },
+      { q: "They won't be ___ tomorrow because it's a holiday.", options: ["work", "working", "worked"], answer: 1, why: "will be + V-ing → working." },
+    ],
+  },
+  {
+    id: "t11-future-perfect", tense: 11, level: "B2", title: "Future Perfect", vi: "Thì tương lai hoàn thành",
+    explain: "Diễn tả hành động sẽ hoàn tất TRƯỚC một thời điểm hoặc một hành động khác trong tương lai.",
+    structure: [
+      { label: "Khẳng định", form: "S + will + have + V3/ed", example: "I will have finished the report by Friday.", vi: "Tôi sẽ hoàn thành báo cáo trước thứ Sáu." },
+      { label: "Phủ định", form: "S + will not + have + V3/ed", example: "They won't have arrived by 6.", vi: "Trước 6 giờ họ sẽ chưa đến nơi." },
+      { label: "Nghi vấn", form: "Will + S + have + V3/ed?", example: "Will you have saved enough money by then?", vi: "Đến lúc đó bạn sẽ tiết kiệm đủ tiền chứ?" },
+    ],
+    uses: [
+      { use: "Hoàn tất trước một thời điểm tương lai", example: "By 2030, they will have built a new airport.", vi: "Đến năm 2030, họ sẽ xây xong một sân bay mới." },
+      { use: "Hoàn tất trước một hành động khác trong tương lai", example: "By the time you get here, I will have cooked dinner.", vi: "Khi bạn đến đây thì tôi đã nấu xong bữa tối." },
+    ],
+    signals: "by + mốc tương lai (by tomorrow, by next year, by 2030), by the time + hiện tại đơn, before, in two years' time",
+    notes: [
+      "Sau 'by the time / before / when' trong mệnh đề thời gian dùng hiện tại đơn, không dùng will.",
+    ],
+    questions: [
+      { q: "By next June, I ___ from university.", options: ["will have graduated", "will graduate", "graduate"], answer: 0, why: "'By next June' → will have graduated." },
+      { q: "By the time you wake up, we ___.", options: ["will have left", "leave", "had left"], answer: 0, why: "Hoàn tất trước hành động khác trong tương lai → will have left." },
+      { q: "She ___ the book by the end of the week.", options: ["will have read", "has read", "reads"], answer: 0, why: "'by the end of the week' → will have read." },
+      { q: "By the time he ___, the meeting will have finished.", options: ["will arrive", "arrives", "arrived"], answer: 1, why: "Mệnh đề thời gian dùng hiện tại đơn → arrives." },
+      { q: "___ they have finished the project by Monday?", options: ["Will", "Do", "Have"], answer: 0, why: "Will + S + have + V3." },
+      { q: "In two years' time, I ___ here for ten years.", options: ["will have worked", "work", "am working"], answer: 0, why: "Tính đến một thời điểm tương lai → will have worked." },
+    ],
+  },
+  {
+    id: "t12-future-perfect-continuous", tense: 12, level: "B2", title: "Future Perfect Continuous", vi: "Thì tương lai hoàn thành tiếp diễn",
+    explain: "Nhấn mạnh khoảng thời gian một hành động đã diễn ra liên tục tính đến một thời điểm trong tương lai.",
+    structure: [
+      { label: "Khẳng định", form: "S + will + have + been + V-ing", example: "By June, I will have been working here for five years.", vi: "Đến tháng Sáu, tôi sẽ làm việc ở đây được năm năm." },
+      { label: "Phủ định", form: "S + will not + have + been + V-ing", example: "He won't have been living here long by then.", vi: "Đến lúc đó anh ấy sống ở đây chưa được lâu." },
+      { label: "Nghi vấn", form: "Will + S + have + been + V-ing?", example: "How long will you have been studying by the exam?", vi: "Đến kỳ thi bạn sẽ học được bao lâu rồi?" },
+    ],
+    uses: [
+      { use: "Nhấn mạnh độ dài của hành động tính đến một mốc tương lai", example: "Next month, we will have been living in Hanoi for ten years.", vi: "Tháng sau là chúng tôi sống ở Hà Nội tròn mười năm." },
+      { use: "Giải thích nguyên nhân của một tình trạng trong tương lai", example: "She'll be tired because she will have been driving all day.", vi: "Cô ấy sẽ mệt vì đã lái xe cả ngày." },
+    ],
+    signals: "by + mốc tương lai + for + khoảng thời gian, by the time, by then, for … by …",
+    notes: [
+      "Thì này ít dùng trong giao tiếp hằng ngày nhưng hay gặp trong bài thi; dấu hiệu thường là 'by … for …'.",
+    ],
+    questions: [
+      { q: "By December, I ___ English for three years.", options: ["will have been learning", "will learn", "learn"], answer: 0, why: "'By December … for three years' → will have been learning." },
+      { q: "By the time he retires, he ___ for 40 years.", options: ["will have been teaching", "teaches", "has taught"], answer: 0, why: "Nhấn mạnh độ dài tính đến tương lai → will have been teaching." },
+      { q: "How long ___ you have been living here by next year?", options: ["will", "do", "are"], answer: 0, why: "Will + S + have been + V-ing." },
+      { q: "They will have been ___ for six hours by the time they reach Hue.", options: ["travel", "travelling", "travelled"], answer: 1, why: "have been + V-ing → travelling." },
+      { q: "Next month, she ___ at the company for a decade.", options: ["will have been working", "worked", "is working"], answer: 0, why: "Tròn một khoảng thời gian tính đến tương lai → will have been working." },
+      { q: "By 5 p.m., we ___ for this bus for two hours!", options: ["will have been waiting", "waited", "wait"], answer: 0, why: "'By 5 p.m. … for two hours' → will have been waiting." },
+    ],
+  },
+];

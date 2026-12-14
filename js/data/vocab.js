@@ -175,9 +175,3 @@ const VOCAB_RAW = {
     ["get across", "/ɡet əˈkrɒs/", "phrasal verb", "truyền đạt (ý tưởng)", "He struggled to get his message across.", "Phrasal verbs"],
   ],
 };
-
-const VOCAB = Object.entries(VOCAB_RAW).flatMap(([level, rows]) =>
-  rows.map(([word, ipa, type, vi, example, topic]) => ({
-    // id theo từ (không theo thứ tự) để thêm từ mới không làm lệch tiến độ đã lưu
-    id: `${level.toLowerCase()}:${word}`, level, word, ipa, type, vi, example, topic,
-  })));
