@@ -9,6 +9,7 @@ Chạy hoàn toàn trên trình duyệt: không cần cài đặt, không cần 
 
 | Phần | Nội dung |
 |------|----------|
+| 🗺️ **Lộ trình hằng ngày** | Chọn trình độ và tốc độ: Nhẹ nhàng (~20 phút/ngày, 45 ngày), Tiêu chuẩn (~30 phút/ngày, 30 ngày) hoặc Tăng tốc (~35 phút/ngày, 20 ngày). Mỗi ngày có bài cụ thể: từ mới, ngữ pháp/đọc hiểu, nghe hoặc nói; kiểm tra mỗi tuần và thi cuối khóa (cần 70%). Bỏ lỡ ngày nào thì bài thành **bài học bù**; có lịch học màu, học trước, lùi lộ trình khi cần. |
 | 🎯 **Xếp trình độ** | Bài kiểm tra 24 câu (A2 → C1), gợi ý trình độ phù hợp và chi tiết điểm từng bậc. |
 | 🃏 **Từ vựng** | 1.211 từ (khoảng 300 từ mỗi trình độ A2, B1, B2, C1), chia theo chủ đề, có phiên âm, ví dụ và phát âm. Mỗi ngày học tối đa 20 từ mới. Ôn theo phương pháp *lặp lại ngắt quãng*: từ đã nhớ quay lại sau 1, 3, 7, 14, 30 ngày. Có ô tìm kiếm Anh ↔ Việt. |
 | 👆 **Chạm để dịch** | Chạm vào từ tiếng Anh để xem nghĩa tiếng Việt, phiên âm và nghe đọc; có nút dịch cả câu. Chạm vào câu tiếng Việt để xem câu tiếng Anh tương ứng. Từ có sẵn trong từ điển của app thì tra được khi không có mạng; từ khác được dịch tự động qua MyMemory (cần internet). |
@@ -49,6 +50,8 @@ Mọi bài học nằm trong thư mục [`js/data/`](js/data):
 | `reading.js` | Bài đọc và câu hỏi |
 | `practice.js` | Câu nghe, mẫu câu nói, bài kiểm tra xếp trình độ |
 | `library.js` | Thư viện tài liệu |
+
+Lộ trình được tạo tự động từ các file trên (hàm `buildPlan` trong `js/app.js`): thêm từ hoặc bài mới thì lộ trình tự chia lại.
 
 ### Cập nhật thư viện từ file Excel
 

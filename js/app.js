@@ -22,6 +22,8 @@
     placement: null,      // { level, score, total, date }
     reminder: { time: "21:00", notify: false, lastNotified: null },
     lib: {},              // url tài liệu -> true nếu đã học
+    plan: null,           // lộ trình đang học { level, pace, start, tasks, shifted }
+    planHistory: [],      // các lộ trình đã hoàn thành
   });
 
   let state = load();
@@ -142,19 +144,26 @@
       const lessonsDone = lessons.filter((l) => state.done[l.id] >= 0.6).length;
       const w = wordOfDay();
       const studied = xpToday > 0;
+      const PI = planInfo();
+      const planLeft = PI && !PI.finished ? PI.debt.length + PI.todayLeft.length : 0;
 
       html(`
         <div class="card hero">
           <div>
             <h1>${greeting()}! 👋</h1>
-            <p>${studied
+            <p>${PI && !PI.finished
+              ? (planLeft ? `Hôm nay còn <b>${planLeft} bài</b> trong lộ trình (~${PI.minutesLeft} phút)${PI.debt.length ? `, gồm ${PI.debt.length} bài học bù` : ""}.` : "Bạn đã xong bài hôm nay trong lộ trình. Tuyệt vời! 🎉")
+              : studied
               ? (pct >= 100 ? "Bạn đã hoàn thành mục tiêu hôm nay. Tuyệt vời! 🎉" : `Hôm nay bạn đã có ${xpToday} XP. Cố thêm chút nữa nhé!`)
               : "Hôm nay bạn chưa học. Chỉ cần 10–15 phút thôi!"}</p>
             <p style="margin-top:6px">Trình độ: <b>${lvl} · ${LEVEL_NAMES[lvl]}</b></p>
-            <a class="btn" href="#flashcards">${studied ? "Học tiếp" : "Bắt đầu học"} →</a>
+            ${PI && !PI.finished ? `<a class="btn" href="#plan">${planLeft ? "Học theo lộ trình" : "Xem lộ trình"} →</a>`
+              : `<a class="btn" href="#flashcards">${studied ? "Học tiếp" : "Bắt đầu học"} →</a>`}
           </div>
           <div class="ring" style="--p:${pct}"><div>${xpToday}<small>/ ${DAILY_GOAL} XP</small></div></div>
         </div>
+
+        ${planCard()}
 
         ${state.placement ? "" : `
         <a class="card action notice" href="#placement">
@@ -199,6 +208,8 @@
       on("wod", () => speak(`${w.word}. ${w.example}`));
     },
 
+    plan() { planView(); },
+
     placement() {
       html(`
         <h1>🎯 Kiểm tra xếp trình độ</h1>
@@ -213,96 +224,17 @@
     },
 
     flashcards() {
-      let queue = shuffle(dueCards());
-      let flipped = false;
-      const total = queue.length;
-
-      function render() {
-        if (!queue.length) return wordList();
-        const w = queue[0];
-        const done = total - queue.length;
-        const fresh = isNew(w);
-        html(`
-          <h1>🃏 Từ vựng ${state.level}</h1>
-          <p class="sub">Nhìn từ, tự nhớ nghĩa, rồi chạm vào thẻ để kiểm tra. Mỗi ngày học tối đa ${NEW_PER_DAY} từ mới, cộng với các từ đến hạn ôn.</p>
-          <div class="progress"><div style="width:${(done / total) * 100}%"></div></div>
-          <div class="card flash" id="card">
-            <span class="tag">${fresh ? "✨ Từ mới" : "🔁 Ôn tập"} · ${esc(w.topic)}</span>
-            <div class="word">${esc(w.word)}</div>
-            <div class="ipa">${esc(w.ipa)} · ${esc(w.type)}</div>
-            ${flipped ? `
-              <div class="meaning" style="margin-top:14px">${viHTML(w.vi, w.word)}</div>
-              <div class="example">"${enHTML(w.example)}"</div>`
-            : `<p class="hint" style="margin-top:14px">👆 Chạm để xem nghĩa</p>`}
-          </div>
-          <div class="row">
-            <button class="btn secondary" id="say">🔊 Nghe</button>
-            ${flipped ? `
-              <button class="btn bad" id="no">😕 Chưa nhớ</button>
-              <button class="btn good" id="yes">😊 Nhớ rồi</button>` : ""}
-            <span class="hint">Còn ${queue.length} thẻ · <a href="#" id="list">Xem danh sách từ</a></span>
-          </div>`);
-        on("card", () => { if (!flipped) { flipped = true; render(); } });
-        on("say", () => speak(flipped ? `${w.word}. ${w.example}` : w.word));
-        on("list", (e) => { e.preventDefault(); wordList(); });
-        if (flipped) {
-          on("yes", () => { grade(w.id, true); queue.shift(); flipped = false; render(); });
-          on("no", () => { grade(w.id, false); queue.push(queue.shift()); flipped = false; render(); });
-        }
-      }
-
-      function wordList(topic = "Tất cả", query = "") {
-        const all = byLevel(VOCAB);
-        const topics = ["Tất cả", ...new Set(all.map((w) => w.topic))];
-        const q = query.trim().toLowerCase();
-        const list = all.filter((w) => (topic === "Tất cả" || w.topic === topic) &&
-          (!q || w.word.toLowerCase().includes(q) || w.vi.toLowerCase().includes(q)));
-        const left = newLeftToday();
-        html(`
-          <h1>🃏 Từ vựng ${state.level}</h1>
-          ${queue.length ? `<p class="sub">Còn ${queue.length} thẻ cần ôn. <a href="#flashcards">Tiếp tục ôn</a></p>`
-            : `<div class="card" style="text-align:center"><p style="font-size:2rem;margin:0">🎉</p>
-                <p><b>Xong phần học hôm nay!</b> ${left ? "" : `Bạn đã học đủ ${NEW_PER_DAY} từ mới hôm nay. `}Các thẻ sẽ quay lại đúng lúc bạn sắp quên.</p>
-                <a class="btn" href="#quiz">Làm bài kiểm tra từ</a></div>`}
-          <h2>Danh sách từ (${all.length})</h2>
-          <input type="search" id="wsearch" placeholder="🔍 Tìm từ tiếng Anh hoặc nghĩa tiếng Việt..." value="${esc(query)}" />
-          <p></p>
-          <div class="chips">${topics.map((t) => `<button class="chip ${t === topic ? "active" : ""}" data-topic="${esc(t)}">${esc(t)}</button>`).join("")}</div>
-          <p class="hint">${list.length} từ · chạm vào từ để xem nghĩa và nghe phát âm</p>
-          ${list.map((w) => `
-            <div class="card list-item" style="cursor:default">
-              <div><b>${enHTML(w.word)}</b> <span class="hint">${esc(w.ipa)} · ${esc(w.type)}</span>
-                <div>${viHTML(w.vi, w.word)}</div>
-                <div class="hint"><i>${enHTML(w.example)}</i></div></div>
-              <span class="tag">${"★".repeat(cardState(w.id).box) || "mới"}</span>
-            </div>`).join("")}`);
-        $view.querySelectorAll("[data-topic]").forEach((b) => (b.onclick = () => wordList(b.dataset.topic, query)));
-        const search = document.getElementById("wsearch");
-        search.addEventListener("change", () => wordList(topic, search.value));
-        search.addEventListener("keydown", (e) => { if (e.key === "Enter") wordList(topic, search.value); });
-        if (query) search.focus();
-      }
-      render();
+      runFlash({
+        title: `🃏 Từ vựng ${state.level}`,
+        sub: `Nhìn từ, tự nhớ nghĩa, rồi chạm vào thẻ để kiểm tra. Mỗi ngày học tối đa ${NEW_PER_DAY} từ mới, cộng với các từ đến hạn ôn.`,
+        queue: shuffle(dueCards()),
+        onList: (left) => wordList(left),
+        onEnd: () => wordList(0),
+      });
     },
 
     quiz() {
-      const pool = byLevel(VOCAB);
-      const qs = shuffle(pool).slice(0, 10).map((w, i) => {
-        const wrong = shuffle(pool.filter((x) => x.id !== w.id)).slice(0, 3);
-        // Xen kẽ: nghĩa của từ / điền từ vào câu (khi tìm được từ trong câu ví dụ)
-        const stem = w.word.split(" ").map((p) => p.replace(/[ey]$/, "") + "\\w*").join("\\s+");
-        const re = new RegExp(`\\b${stem}`, "i");
-        const fill = i % 2 === 1 && re.test(w.example);
-        const options = shuffle([w, ...wrong]);
-        return {
-          prompt: fill
-            ? `Điền từ thích hợp: <i>"${esc(w.example.replace(re, "_____"))}"</i>`
-            : `<b style="font-size:1.4rem">${esc(w.word)}</b> nghĩa là gì?`,
-          options: options.map((o) => (fill ? o.word : o.vi)),
-          answer: options.indexOf(w),
-          word: w,
-        };
-      });
+      const qs = vocabQuestions(byLevel(VOCAB), 10);
       runQuiz({
         title: `✅ Kiểm tra từ vựng ${state.level}`,
         questions: qs,
@@ -360,100 +292,11 @@
     },
 
     listening() {
-      const items = shuffle(byLevel(LISTENING));
-      let i = 0, correct = 0, checked = false;
-
-      function render() {
-        if (i >= items.length) {
-          addXP(Math.round((correct / items.length) * 20));
-          html(resultCard(`🎧 Nghe ${state.level}`, correct, items.length, null));
-          on("again", () => views.listening());
-          return;
-        }
-        const item = items[i];
-        html(`
-          <h1>🎧 Nghe & chép chính tả ${state.level}</h1>
-          <p class="sub">Bấm nghe (bao nhiêu lần cũng được), rồi gõ lại câu bạn nghe được.</p>
-          <div class="progress"><div style="width:${(i / items.length) * 100}%"></div></div>
-          <div class="card">
-            <div class="hint">Câu ${i + 1}/${items.length}</div>
-            <div class="row" style="margin:10px 0 14px">
-              <button class="btn" id="play">▶ Nghe</button>
-              <button class="btn secondary" id="slow">🐢 Nghe chậm</button>
-            </div>
-            <input type="text" id="answer" placeholder="Gõ câu bạn nghe được..." autocomplete="off" autocapitalize="off" spellcheck="false" />
-            <div id="fb" class="feedback"></div>
-            <p></p>
-            <button class="btn" id="check">Kiểm tra</button>
-          </div>`);
-        const input = document.getElementById("answer");
-        on("play", () => speak(item.text, 0.9));
-        on("slow", () => speak(item.text, 0.6));
-        const check = () => {
-          if (checked) { i++; checked = false; return render(); }
-          const { html: diff, ratio } = compareWords(item.text, input.value);
-          const ok = ratio >= 0.9;
-          if (ok) correct++;
-          checked = true;
-          document.getElementById("fb").innerHTML = `
-            <div class="${ok ? "ok" : "no"}">${ok ? "✔ Chính xác!" : `Đúng ${Math.round(ratio * 100)}% các từ`}</div>
-            <div class="diff" style="margin-top:6px">${diff}</div>
-            <div class="hint">Câu đúng: ${enHTML(item.text)}</div>`;
-          document.getElementById("check").textContent = "Câu tiếp theo →";
-        };
-        on("check", check);
-        input.addEventListener("keydown", (e) => { if (e.key === "Enter") check(); });
-        input.focus();
-        setTimeout(() => speak(item.text), 300);
-      }
-      render();
+      runListening(shuffle(byLevel(LISTENING)), { title: `🎧 Nghe & chép chính tả ${state.level}`, again: () => views.listening() });
     },
 
     speaking() {
-      const items = byLevel(PHRASES);
-      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      html(`
-        <h1>🎤 Luyện nói ${state.level}</h1>
-        <p class="sub">Nghe mẫu câu, rồi bấm 🎤 và đọc lại. Ứng dụng sẽ chấm độ chính xác.</p>
-        ${SR ? "" : `<div class="card notice hint">⚠️ Trình duyệt này chưa hỗ trợ nhận diện giọng nói. Hãy dùng Google Chrome hoặc Microsoft Edge để chấm phát âm. Bạn vẫn có thể nghe mẫu và tự luyện.</div>`}
-        ${items.map((p, idx) => `
-          <div class="card">
-            <span class="tag">${esc(p.situation)}</span>
-            <p style="font-size:1.15rem;margin:10px 0 2px"><b>${enHTML(p.en)}</b></p>
-            <p class="hint" style="margin:0 0 12px">${viHTML(p.vi, p.en)}</p>
-            <div class="row">
-              <button class="btn secondary small" data-say="${idx}">🔊 Nghe mẫu</button>
-              ${SR ? `<button class="btn small" data-rec="${idx}">🎤 Nói</button>` : ""}
-            </div>
-            <div class="feedback" id="sfb-${idx}"></div>
-          </div>`).join("")}`);
-      $view.querySelectorAll("[data-say]").forEach((b) => (b.onclick = () => speak(items[b.dataset.say].en)));
-      $view.querySelectorAll("[data-rec]").forEach((b) => (b.onclick = () => {
-        const idx = b.dataset.rec;
-        const fb = document.getElementById(`sfb-${idx}`);
-        const rec = new SR();
-        rec.lang = "en-US";
-        rec.interimResults = false;
-        rec.maxAlternatives = 3;
-        b.disabled = true;
-        b.textContent = "🎙 Đang nghe...";
-        rec.onresult = (e) => {
-          let best = { ratio: -1 };
-          for (const alt of e.results[0]) {
-            const r = compareWords(items[idx].en, alt.transcript);
-            if (r.ratio > best.ratio) best = { ...r, said: alt.transcript };
-          }
-          const pct = Math.round(best.ratio * 100);
-          if (pct >= 80) addXP(5);
-          fb.innerHTML = `
-            <div class="${pct >= 80 ? "ok" : "no"}">${pct >= 80 ? "👏 Rất tốt!" : "Thử lại nhé!"} Độ chính xác: ${pct}%</div>
-            <div class="hint">Bạn nói: "${esc(best.said)}"</div>
-            <div class="diff">${best.html}</div>`;
-        };
-        rec.onerror = (e) => { fb.innerHTML = `<div class="no">Không nghe được (${esc(e.error)}). Hãy cho phép dùng micro và thử lại.</div>`; };
-        rec.onend = () => { b.disabled = false; b.textContent = "🎤 Nói"; };
-        rec.start();
-      }));
+      speakingList(byLevel(PHRASES), { title: `🎤 Luyện nói ${state.level}` });
     },
 
     library() {
@@ -556,6 +399,604 @@
     return "Link";
   }
 
+  // ---------- Các phiên học dùng chung (cho cả học tự do và lộ trình) ----------
+  // Phiên thẻ từ: queue là danh sách từ; onEnd khi hết thẻ
+  function runFlash({ title, sub, queue, onEnd, onList, back }) {
+    let flipped = false;
+    const total = queue.length;
+    function render() {
+      if (!queue.length) return onEnd();
+      const w = queue[0];
+      const done = total - queue.length;
+      const fresh = isNew(w);
+      html(`
+        ${back ? `<a href="${back}" class="hint">← Quay lại</a>` : ""}
+        <h1>${esc(title)}</h1>
+        <p class="sub">${sub}</p>
+        <div class="progress"><div style="width:${(done / total) * 100}%"></div></div>
+        <div class="card flash" id="card">
+          <span class="tag">${fresh ? "✨ Từ mới" : "🔁 Ôn tập"} · ${esc(w.topic)}</span>
+          <div class="word">${esc(w.word)}</div>
+          <div class="ipa">${esc(w.ipa)} · ${esc(w.type)}</div>
+          ${flipped ? `
+            <div class="meaning" style="margin-top:14px">${viHTML(w.vi, w.word)}</div>
+            <div class="example">"${enHTML(w.example)}"</div>`
+          : `<p class="hint" style="margin-top:14px">👆 Chạm để xem nghĩa</p>`}
+        </div>
+        <div class="row">
+          <button class="btn secondary" id="say">🔊 Nghe</button>
+          ${flipped ? `
+            <button class="btn bad" id="no">😕 Chưa nhớ</button>
+            <button class="btn good" id="yes">😊 Nhớ rồi</button>` : ""}
+          <span class="hint">Còn ${queue.length} thẻ${onList ? ` · <a href="#" id="list">Xem danh sách từ</a>` : ""}</span>
+        </div>`);
+      on("card", () => { if (!flipped) { flipped = true; render(); } });
+      on("say", () => speak(flipped ? `${w.word}. ${w.example}` : w.word));
+      on("list", (e) => { e.preventDefault(); onList(queue.length); });
+      if (flipped) {
+        on("yes", () => { grade(w.id, true); queue.shift(); flipped = false; render(); });
+        on("no", () => { grade(w.id, false); queue.push(queue.shift()); flipped = false; render(); });
+      }
+    }
+    render();
+  }
+
+  // Danh sách từ của trình độ đang chọn (left = số thẻ còn cần ôn)
+  function wordList(left, topic = "Tất cả", query = "") {
+    const all = byLevel(VOCAB);
+    const topics = ["Tất cả", ...new Set(all.map((w) => w.topic))];
+    const q = query.trim().toLowerCase();
+    const list = all.filter((w) => (topic === "Tất cả" || w.topic === topic) &&
+      (!q || w.word.toLowerCase().includes(q) || w.vi.toLowerCase().includes(q)));
+    const newLeft = newLeftToday();
+    html(`
+      <h1>🃏 Từ vựng ${state.level}</h1>
+      ${left ? `<p class="sub">Còn ${left} thẻ cần ôn. <a href="#flashcards">Tiếp tục ôn</a></p>`
+        : `<div class="card" style="text-align:center"><p style="font-size:2rem;margin:0">🎉</p>
+            <p><b>Xong phần học hôm nay!</b> ${newLeft ? "" : `Bạn đã học đủ ${NEW_PER_DAY} từ mới hôm nay. `}Các thẻ sẽ quay lại đúng lúc bạn sắp quên.</p>
+            <a class="btn" href="#quiz">Làm bài kiểm tra từ</a></div>`}
+      <h2>Danh sách từ (${all.length})</h2>
+      <input type="search" id="wsearch" placeholder="🔍 Tìm từ tiếng Anh hoặc nghĩa tiếng Việt..." value="${esc(query)}" />
+      <p></p>
+      <div class="chips">${topics.map((t) => `<button class="chip ${t === topic ? "active" : ""}" data-topic="${esc(t)}">${esc(t)}</button>`).join("")}</div>
+      <p class="hint">${list.length} từ · chạm vào từ để xem nghĩa và nghe phát âm</p>
+      ${list.map((w) => `
+        <div class="card list-item" style="cursor:default">
+          <div><b>${enHTML(w.word)}</b> <span class="hint">${esc(w.ipa)} · ${esc(w.type)}</span>
+            <div>${viHTML(w.vi, w.word)}</div>
+            <div class="hint"><i>${enHTML(w.example)}</i></div></div>
+          <span class="tag">${"★".repeat(cardState(w.id).box) || "mới"}</span>
+        </div>`).join("")}`);
+    $view.querySelectorAll("[data-topic]").forEach((b) => (b.onclick = () => wordList(left, b.dataset.topic, query)));
+    const search = document.getElementById("wsearch");
+    search.addEventListener("change", () => wordList(left, topic, search.value));
+    search.addEventListener("keydown", (e) => { if (e.key === "Enter") wordList(left, topic, search.value); });
+    if (query) search.focus();
+  }
+
+  // Câu hỏi trắc nghiệm từ vựng: xen kẽ hỏi nghĩa / điền từ vào câu
+  function vocabQuestions(pool, n, distractors = pool) {
+    const others = distractors.length >= 4 ? distractors : VOCAB;
+    return shuffle(pool).slice(0, n).map((w, i) => {
+      const wrong = shuffle(others.filter((x) => x.id !== w.id && x.vi !== w.vi)).slice(0, 3);
+      const stem = w.word.split(" ").map((p) => p.replace(/[ey]$/, "") + "\\w*").join("\\s+");
+      const re = new RegExp(`\\b${stem}`, "i");
+      const fill = i % 2 === 1 && re.test(w.example);
+      const options = shuffle([w, ...wrong]);
+      return {
+        prompt: fill
+          ? `Điền từ thích hợp: <i>"${esc(w.example.replace(re, "_____"))}"</i>`
+          : `<b style="font-size:1.4rem">${esc(w.word)}</b> nghĩa là gì?`,
+        options: options.map((o) => (fill ? o.word : o.vi)),
+        answer: options.indexOf(w),
+        word: w,
+      };
+    });
+  }
+
+  // Câu hỏi ngữ pháp lấy từ các bài đã học
+  function grammarQuestions(lessons, n) {
+    return shuffle(lessons.flatMap((g) => g.questions)).slice(0, n).map((q) => {
+      const opts = shuffle(q.options.map((o, i) => ({ o, i })));
+      return { prompt: esc(q.q), options: opts.map((x) => x.o), answer: opts.findIndex((x) => x.i === q.answer), why: q.why };
+    });
+  }
+
+  // Nghe & chép chính tả
+  function runListening(items, { title, back, onFinish, again }) {
+    let i = 0, correct = 0, checked = false;
+    function render() {
+      if (i >= items.length) {
+        const score = correct / items.length;
+        addXP(Math.round(score * 20));
+        onFinish && onFinish(score);
+        html(resultCard(title, correct, items.length, back || null));
+        on("again", again || (() => runListening(shuffle(items), { title, back, onFinish })));
+        return;
+      }
+      const item = items[i];
+      html(`
+        ${back ? `<a href="${back}" class="hint">← Quay lại</a>` : ""}
+        <h1>${esc(title)}</h1>
+        <p class="sub">Bấm nghe (bao nhiêu lần cũng được), rồi gõ lại câu bạn nghe được.</p>
+        <div class="progress"><div style="width:${(i / items.length) * 100}%"></div></div>
+        <div class="card">
+          <div class="hint">Câu ${i + 1}/${items.length}</div>
+          <div class="row" style="margin:10px 0 14px">
+            <button class="btn" id="play">▶ Nghe</button>
+            <button class="btn secondary" id="slow">🐢 Nghe chậm</button>
+          </div>
+          <input type="text" id="answer" placeholder="Gõ câu bạn nghe được..." autocomplete="off" autocapitalize="off" spellcheck="false" />
+          <div id="fb" class="feedback"></div>
+          <p></p>
+          <button class="btn" id="check">Kiểm tra</button>
+        </div>`);
+      const input = document.getElementById("answer");
+      on("play", () => speak(item.text, 0.9));
+      on("slow", () => speak(item.text, 0.6));
+      const check = () => {
+        if (checked) { i++; checked = false; return render(); }
+        const { html: diff, ratio } = compareWords(item.text, input.value);
+        const ok = ratio >= 0.9;
+        if (ok) correct++;
+        checked = true;
+        document.getElementById("fb").innerHTML = `
+          <div class="${ok ? "ok" : "no"}">${ok ? "✔ Chính xác!" : `Đúng ${Math.round(ratio * 100)}% các từ`}</div>
+          <div class="diff" style="margin-top:6px">${diff}</div>
+          <div class="hint">Câu đúng: ${enHTML(item.text)}</div>`;
+        document.getElementById("check").textContent = "Câu tiếp theo →";
+      };
+      on("check", check);
+      input.addEventListener("keydown", (e) => { if (e.key === "Enter") check(); });
+      input.focus();
+      setTimeout(() => speak(item.text), 300);
+    }
+    render();
+  }
+
+  // Luyện nói các mẫu câu; onDone: hiện nút "Đã luyện xong" (dùng cho lộ trình)
+  function speakingList(items, { title, back, onDone }) {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    html(`
+      ${back ? `<a href="${back}" class="hint">← Quay lại</a>` : ""}
+      <h1>${esc(title)}</h1>
+      <p class="sub">Nghe mẫu câu, rồi bấm 🎤 và đọc lại. Ứng dụng sẽ chấm độ chính xác.${onDone ? " Đọc to mỗi câu ít nhất 3 lần rồi bấm <b>Đã luyện xong</b>." : ""}</p>
+      ${SR ? "" : `<div class="card notice hint">⚠️ Trình duyệt này chưa hỗ trợ nhận diện giọng nói. Hãy dùng Google Chrome hoặc Microsoft Edge để chấm phát âm. Bạn vẫn có thể nghe mẫu và tự luyện.</div>`}
+      ${items.map((p, idx) => `
+        <div class="card">
+          <span class="tag">${esc(p.situation)}</span>
+          <p style="font-size:1.15rem;margin:10px 0 2px"><b>${enHTML(p.en)}</b></p>
+          <p class="hint" style="margin:0 0 12px">${viHTML(p.vi, p.en)}</p>
+          <div class="row">
+            <button class="btn secondary small" data-say="${idx}">🔊 Nghe mẫu</button>
+            ${SR ? `<button class="btn small" data-rec="${idx}">🎤 Nói</button>` : ""}
+          </div>
+          <div class="feedback" id="sfb-${idx}"></div>
+        </div>`).join("")}
+      ${onDone ? `<div class="card" style="text-align:center"><button class="btn good" id="spdone">✔ Đã luyện xong</button></div>` : ""}`);
+    on("spdone", () => { addXP(5); onDone(); });
+    $view.querySelectorAll("[data-say]").forEach((b) => (b.onclick = () => speak(items[b.dataset.say].en)));
+    $view.querySelectorAll("[data-rec]").forEach((b) => (b.onclick = () => {
+      const idx = b.dataset.rec;
+      const fb = document.getElementById(`sfb-${idx}`);
+      const rec = new SR();
+      rec.lang = "en-US";
+      rec.interimResults = false;
+      rec.maxAlternatives = 3;
+      b.disabled = true;
+      b.textContent = "🎙 Đang nghe...";
+      rec.onresult = (e) => {
+        let best = { ratio: -1 };
+        for (const alt of e.results[0]) {
+          const r = compareWords(items[idx].en, alt.transcript);
+          if (r.ratio > best.ratio) best = { ...r, said: alt.transcript };
+        }
+        const pct = Math.round(best.ratio * 100);
+        if (pct >= 80) addXP(5);
+        fb.innerHTML = `
+          <div class="${pct >= 80 ? "ok" : "no"}">${pct >= 80 ? "👏 Rất tốt!" : "Thử lại nhé!"} Độ chính xác: ${pct}%</div>
+          <div class="hint">Bạn nói: "${esc(best.said)}"</div>
+          <div class="diff">${best.html}</div>`;
+      };
+      rec.onerror = (e) => { fb.innerHTML = `<div class="no">Không nghe được (${esc(e.error)}). Hãy cho phép dùng micro và thử lại.</div>`; };
+      rec.onend = () => { b.disabled = false; b.textContent = "🎤 Nói"; };
+      rec.start();
+    }));
+  }
+
+  // ---------- Lộ trình học theo ngày ----------
+  const PACES = {
+    nhe: { name: "Nhẹ nhàng", icon: "🌱", days: 45, desc: "Ít bài mỗi ngày, hợp khi bận rộn" },
+    chuan: { name: "Tiêu chuẩn", icon: "🎯", days: 30, desc: "1 tháng xong 1 trình độ (khuyên dùng)" },
+    nhanh: { name: "Tăng tốc", icon: "🚀", days: 20, desc: "Học nhiều mỗi ngày, về đích sớm" },
+  };
+  const PASS = 0.6;      // điểm tối thiểu để qua bài ngữ pháp / đọc
+  const EXAM_PASS = 0.7; // điểm tối thiểu cho bài kiểm tra tuần / thi cuối khóa
+  const TASK_ICON = { words: "🃏", grammar: "📘", reading: "📖", listen: "🎧", speak: "🎤", review: "✅", check: "📝", final: "🏆" };
+  const WEEKDAYS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+
+  const parseKey = (k) => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d); };
+  const addDays = (k, n) => { const d = parseKey(k); d.setDate(d.getDate() + n); return dateKey(d); };
+  const diffDays = (a, b) => Math.round((parseKey(b) - parseKey(a)) / DAY);
+  const fmtDate = (k) => { const d = parseKey(k); return `${WEEKDAYS[d.getDay()]}, ${d.getDate()}/${d.getMonth() + 1}`; };
+
+  // Chia toàn bộ nội dung của một trình độ thành các ngày học
+  const planCache = {};
+  function buildPlan(level, pace) {
+    const cacheKey = `${level}:${pace}`;
+    if (planCache[cacheKey]) return planCache[cacheKey];
+    const N = PACES[pace].days;
+    const words = VOCAB.filter((w) => w.level === level);
+    const lessons = [...TENSES.filter((t) => t.level === level), ...GRAMMAR.filter((g) => g.level === level)];
+    const readings = READING.filter((r) => r.level === level);
+    const listen = LISTENING.filter((x) => x.level === level);
+    const phrases = PHRASES.filter((x) => x.level === level);
+
+    // Bài chính: ngữ pháp, xen bài đọc rải đều ở giữa
+    const main = lessons.map((g) => ({ type: "grammar", ref: g }));
+    readings.forEach((r, i) => main.splice(Math.round(((i + 1) * lessons.length) / (readings.length + 1)) + i, 0, { type: "reading", ref: r }));
+
+    const isCheck = (d) => d % 7 === 0 && d < N;
+    const days = Array.from({ length: N }, (_, i) => ({ day: i + 1, tasks: [], main: [] }));
+    const slots = days.filter((d) => d.day < N && !isCheck(d.day));
+    main.forEach((m, k) => slots[Math.floor((k * slots.length) / main.length)].main.push(m));
+
+    const wordDays = N - 1;
+    const soFar = [], lessonsSoFar = [];
+    let skill = 0, li = 0, pi = 0;
+    for (const d of days) {
+      const t = d.tasks, k = `d${d.day}:`;
+      if (d.day === N) {
+        t.push({ key: `${k}final`, type: "final", title: `Bài thi cuối khóa ${level}`, sub: "30 câu: từ vựng, ngữ pháp và câu hỏi tổng hợp · cần đạt 70%", min: 25, words, lessons, level });
+        continue;
+      }
+      const chunk = words.slice(Math.floor(((d.day - 1) * words.length) / wordDays), Math.floor((d.day * words.length) / wordDays));
+      soFar.push(...chunk);
+      t.push({ key: `${k}words`, type: "words", title: `Học ${chunk.length} từ mới`, sub: `${[...new Set(chunk.map((w) => w.topic))].join(", ")} · kèm ôn từ cũ đến hạn`, min: Math.round(chunk.length * 0.8) + 5, words: chunk });
+      if (isCheck(d.day)) {
+        t.push({ key: `${k}check`, type: "check", title: `Kiểm tra tuần ${d.day / 7}`, sub: "20 câu ôn lại từ vựng và ngữ pháp đã học · cần đạt 70%", min: 15, words: soFar.slice(), lessons: lessonsSoFar.slice() });
+        continue;
+      }
+      for (const m of d.main) {
+        if (m.type === "grammar") {
+          lessonsSoFar.push(m.ref);
+          t.push({ key: k + m.ref.id, type: "grammar", title: `${m.ref.tense ? "Thì" : "Ngữ pháp"}: ${m.ref.vi || m.ref.title}`, sub: "Học cấu trúc, rồi làm bài luyện tập · cần đạt 60%", min: 12, ref: m.ref });
+        } else {
+          t.push({ key: k + m.ref.id, type: "reading", title: `Đọc hiểu: ${m.ref.title}`, sub: `Đọc bài và trả lời ${m.ref.questions.length} câu hỏi · cần đạt 60%`, min: 12, ref: m.ref });
+        }
+      }
+      if (!d.main.length && pace !== "nhe")
+        t.push({ key: `${k}review`, type: "review", title: "Ôn tập từ vựng", sub: "10 câu trắc nghiệm về các từ đã học", min: 8, words: soFar.slice() });
+      // Kỹ năng: xen kẽ nghe và nói
+      if (skill++ % 2 === 0) {
+        const items = [0, 1, 2, 3].map((j) => listen[(li + j) % listen.length]); li += 4;
+        t.push({ key: `${k}listen`, type: "listen", title: "Nghe & chép chính tả", sub: "4 câu · nghe rồi gõ lại", min: 6, items });
+      } else {
+        const items = [0, 1].map((j) => phrases[(pi + j) % phrases.length]); pi += 2;
+        t.push({ key: `${k}speak`, type: "speak", title: "Luyện nói", sub: items.map((p) => p.situation).join(" · "), min: 6, items });
+      }
+    }
+    days.forEach((d) => delete d.main);
+    return (planCache[cacheKey] = days);
+  }
+  const dayMinutes = (tasks) => tasks.reduce((a, t) => a + t.min, 0);
+  const avgMinutes = (level, pace) => { const days = buildPlan(level, pace); return Math.round(days.reduce((a, d) => a + dayMinutes(d.tasks), 0) / days.length); };
+
+  function taskDone(t) {
+    if (t.type === "words") return t.words.every((w) => state.cards[w.id]);
+    if (t.type === "grammar" || t.type === "reading") return (state.done[t.ref.id] || 0) >= PASS;
+    return !!(state.plan && state.plan.tasks[t.key]);
+  }
+
+  // Tình hình lộ trình hôm nay
+  function planInfo() {
+    const p = state.plan;
+    if (!p) return null;
+    const days = buildPlan(p.level, p.pace);
+    const N = days.length;
+    const idx = diffDays(p.start, today()) + 1; // hôm nay là ngày thứ mấy
+    const all = days.flatMap((d) => d.tasks);
+    const doneN = all.filter(taskDone).length;
+    const past = days.filter((d) => d.day < idx);
+    const debt = past.flatMap((d) => d.tasks.filter((t) => !taskDone(t)).map((t) => ({ t, day: d.day })));
+    const behind = past.filter((d) => d.tasks.some((t) => !taskDone(t))).length;
+    const todayTasks = idx >= 1 && idx <= N ? days[idx - 1].tasks : [];
+    const todayLeft = todayTasks.filter((t) => !taskDone(t));
+    let ahead = 0;
+    if (!debt.length && !todayLeft.length) for (let d = idx + 1; d <= N && days[d - 1].tasks.every(taskDone); d++) ahead++;
+    const expected = past.reduce((a, d) => a + d.tasks.length, 0);
+    return {
+      p, days, N, idx, all, doneN, debt, behind, todayTasks, todayLeft, ahead, expected,
+      finished: all.every(taskDone),
+      end: addDays(p.start, N - 1),
+      minutesLeft: dayMinutes([...debt.map((x) => x.t), ...todayLeft]),
+    };
+  }
+
+  function planStatus(I) {
+    if (I.finished) return { cls: "ok", text: `🏆 Bạn đã hoàn thành lộ trình ${I.p.level}!` };
+    if (I.idx > I.N) return { cls: "warn", text: `⏰ Đã quá ngày về đích ${I.idx - I.N} ngày. Còn ${I.debt.length} bài (~${I.minutesLeft} phút) cần hoàn thành.` };
+    if (I.behind) return { cls: "warn", text: `⚠️ Bạn đang chậm ${I.behind} ngày, nợ ${I.debt.length} bài. Hôm nay học bù để kịp về đích ${fmtDate(I.end)} nhé!` };
+    if (I.ahead) return { cls: "ok", text: `🚀 Tuyệt vời! Bạn đang vượt tiến độ ${I.ahead} ngày.` };
+    if (!I.todayLeft.length) return { cls: "ok", text: "✅ Đã xong bài hôm nay. Bạn đang đúng tiến độ!" };
+    return { cls: "info", text: `📌 Hôm nay còn ${I.todayLeft.length} bài (~${I.minutesLeft} phút). Bạn đang đúng tiến độ.` };
+  }
+
+  function taskHTML(t, day, isDebt) {
+    const done = taskDone(t);
+    return `
+      <div class="card task ${done ? "done" : ""} ${isDebt ? "debt" : ""}" data-task="${esc(t.key)}" role="button" tabindex="0">
+        <span class="tico">${done ? "✔" : TASK_ICON[t.type]}</span>
+        <div class="task-body"><b>${esc(t.title)}</b><div class="hint">${esc(t.sub)}</div></div>
+        <span class="tag">${day ? `Ngày ${day} · ` : ""}~${t.min}′</span>
+      </div>`;
+  }
+
+  // Thẻ lộ trình trên trang chủ
+  function planCard() {
+    const I = planInfo();
+    if (!I) return `
+      <a class="card action notice" href="#plan">
+        <span class="ico c3">🗺️</span>
+        <div><b>Tạo lộ trình học mỗi ngày</b><p class="hint">Chọn trình độ và số phút mỗi ngày. App giao bài cụ thể từng ngày, bỏ lỡ hôm nào sẽ phải học bù.</p></div>
+      </a>`;
+    const st = planStatus(I);
+    const pct = Math.round((I.doneN / I.all.length) * 100);
+    return `
+      <a class="card plan-cta" href="#plan">
+        <div class="row" style="justify-content:space-between">
+          <b>🗺️ Lộ trình ${I.p.level} · Ngày ${Math.min(Math.max(I.idx, 1), I.N)}/${I.N}</b>
+          <span class="tag">${pct}%</span>
+        </div>
+        <div class="progress" style="margin:8px 0"><div style="width:${pct}%"></div></div>
+        <div class="status ${st.cls}">${st.text}</div>
+      </a>`;
+  }
+
+  function planSetup(sel = {}) {
+    const level = sel.level || (state.placement && state.placement.level) || state.level;
+    const pace = sel.pace || "chuan";
+    const c = (arr) => arr.filter((x) => x.level === level).length;
+    const days = buildPlan(level, pace);
+    html(`
+      <h1>🗺️ Tạo lộ trình học</h1>
+      <p class="sub">Chọn trình độ và tốc độ. Mỗi ngày app giao bài cụ thể kèm số phút ước tính. Hôm nào bỏ lỡ, bài đó chuyển thành <b>bài học bù</b> vào hôm sau, để bạn vẫn về đích đúng hạn.</p>
+
+      <h2>1. Trình độ muốn hoàn thành</h2>
+      <div class="chips">${LEVELS.map((l) => `<button class="chip ${l === level ? "active" : ""}" data-level="${l}">${l} · ${LEVEL_NAMES[l]}</button>`).join("")}</div>
+      <p class="hint">${state.placement ? `Bài kiểm tra xếp trình độ gợi ý cho bạn: <b>${state.placement.level}</b>.` : `Chưa biết nên chọn trình độ nào? <a href="#placement">Làm bài kiểm tra xếp trình độ</a>.`}</p>
+      <div class="card hint" style="margin-top:0">Lộ trình <b>${level}</b> gồm: ${c(VOCAB)} từ vựng · ${c(TENSES) + c(GRAMMAR)} bài ngữ pháp${c(TENSES) ? ` (có ${c(TENSES)} thì)` : ""} · ${c(READING)} bài đọc · nghe & nói mỗi ngày · kiểm tra hằng tuần · thi cuối khóa.</div>
+
+      <h2>2. Tốc độ học</h2>
+      <div class="grid-3">${Object.entries(PACES).map(([k, v]) => `
+        <div class="card pace-opt ${k === pace ? "active" : ""}" data-pace="${k}" role="button" tabindex="0">
+          <div style="font-size:1.6rem">${v.icon}</div>
+          <b>${v.name}</b>
+          <div class="pace-num">~${avgMinutes(level, k)} phút/ngày</div>
+          <div class="hint">${v.days} ngày · ${v.desc}</div>
+          <div class="hint">Về đích: <b>${fmtDate(addDays(today(), v.days - 1))}</b></div>
+        </div>`).join("")}</div>
+
+      <h2>3. Xem trước 3 ngày đầu</h2>
+      ${days.slice(0, 3).map((d) => `
+        <div class="card">
+          <div class="row" style="justify-content:space-between"><b>Ngày ${d.day} · ${fmtDate(addDays(today(), d.day - 1))}</b><span class="tag">~${dayMinutes(d.tasks)} phút</span></div>
+          <ul class="notes" style="margin:8px 0 0">${d.tasks.map((t) => `<li>${TASK_ICON[t.type]} ${esc(t.title)}</li>`).join("")}</ul>
+        </div>`).join("")}
+
+      <div class="card" style="text-align:center">
+        <button class="btn" id="startplan">🚀 Bắt đầu lộ trình ${level} từ hôm nay</button>
+        <p class="hint" style="margin-bottom:0">Giờ nhắc học mỗi ngày: <b>${esc(state.reminder.time)}</b> · <a href="#reminder">đổi giờ / thêm vào lịch</a></p>
+      </div>
+      <p class="hint">Hoàn thành lộ trình nghĩa là bạn đã học hết nội dung ${level} trong app và vượt qua bài thi cuối khóa. Đây là mục tiêu luyện tập, không thay cho chứng chỉ chính thức.</p>`);
+    $view.querySelectorAll("[data-level]").forEach((b) => (b.onclick = () => planSetup({ level: b.dataset.level, pace })));
+    $view.querySelectorAll("[data-pace]").forEach((b) => (b.onclick = () => planSetup({ level, pace: b.dataset.pace })));
+    on("startplan", () => {
+      state.plan = { level, pace, start: today(), tasks: {}, shifted: 0 };
+      state.level = level;
+      save();
+      document.querySelectorAll(".level-picker button").forEach((b) => b.classList.toggle("active", b.dataset.level === level));
+      planView();
+    });
+  }
+
+  function planView(selDay) {
+    const I = planInfo();
+    if (!I) return planSetup();
+    const { p, days, N, idx } = I;
+    const cur = Math.min(Math.max(idx, 1), N);
+    const sel = selDay || cur;
+    const st = planStatus(I);
+    const pct = Math.round((I.doneN / I.all.length) * 100);
+    const expPct = Math.round((Math.min(I.expected, I.all.length) / I.all.length) * 100);
+    const next = LEVELS[LEVELS.indexOf(p.level) + 1];
+
+    const dayClass = (d) => {
+      const doneCount = d.tasks.filter(taskDone).length;
+      if (doneCount === d.tasks.length) return "done";
+      if (d.day < idx) return "missed";
+      return doneCount ? "partial" : "";
+    };
+    const selDayObj = days[sel - 1];
+
+    html(`
+      <div class="card hero">
+        <div>
+          <p>🗺️ Lộ trình ${p.level} · ${PACES[p.pace].icon} ${PACES[p.pace].name}</p>
+          <h1 style="margin:4px 0">${I.finished ? "Hoàn thành!" : idx > N ? "Đã quá hạn" : `Ngày ${cur}/${N}`}</h1>
+          <p>Bắt đầu ${fmtDate(p.start)} · Về đích ${fmtDate(I.end)}${p.shifted ? ` (đã lùi ${p.shifted} ngày)` : ""}</p>
+        </div>
+        <div class="ring" style="--p:${pct}"><div>${pct}%<small>hoàn thành</small></div></div>
+      </div>
+
+      <div class="status ${st.cls}">${st.text}</div>
+
+      <div class="card bars">
+        <div class="row" style="justify-content:space-between"><span>Tiến độ của bạn</span><b>${I.doneN}/${I.all.length} bài · ${pct}%</b></div>
+        <div class="progress"><div style="width:${pct}%"></div></div>
+        <div class="row" style="justify-content:space-between"><span class="hint">Kế hoạch đến hết hôm qua</span><span class="hint">${Math.min(I.expected, I.all.length)} bài · ${expPct}%</span></div>
+        <div class="progress plan-exp"><div style="width:${expPct}%"></div></div>
+      </div>
+
+      ${I.finished ? `
+        <div class="card cert">
+          <div style="font-size:3rem">🏆</div>
+          <h2 style="margin:6px 0">Chứng nhận hoàn thành lộ trình ${p.level}</h2>
+          <p>Bạn đã học xong ${days.flatMap((d) => d.tasks).filter((t) => t.type === "words").reduce((a, t) => a + t.words.length, 0)} từ vựng, toàn bộ ngữ pháp và vượt qua bài thi cuối khóa ${p.level}.</p>
+          <div class="row" style="justify-content:center">
+            ${next ? `<button class="btn" id="nextlvl">Bắt đầu lộ trình ${next} →</button>` : `<span class="tag">Bạn đã đi hết lộ trình C1 🎉</span>`}
+          </div>
+        </div>` : ""}
+
+      ${I.debt.length ? `
+        <h2>📌 Bài học bù <span class="hint">(${I.debt.length} bài · ~${dayMinutes(I.debt.map((x) => x.t))} phút)</span></h2>
+        <p class="hint">Đây là những bài của các ngày trước bạn chưa hoàn thành. Làm hết để theo kịp lộ trình.</p>
+        ${I.debt.map((x) => taskHTML(x.t, x.day, true)).join("")}` : ""}
+
+      ${sel === cur && idx <= N ? `
+        <h2>📅 Hôm nay · Ngày ${cur} <span class="hint">(${fmtDate(today())} · ~${dayMinutes(I.todayTasks)} phút)</span></h2>
+        ${I.todayTasks.map((t) => taskHTML(t)).join("")}
+        ${!I.todayLeft.length && !I.debt.length && cur < N ? `
+          <div class="card" style="text-align:center">
+            <p style="margin-top:0">🎉 <b>Xong bài hôm nay!</b> Còn sức thì học trước bài ngày mai để có “ngày dự phòng”.</p>
+            <button class="btn secondary" id="ahead">Học trước Ngày ${cur + 1} →</button>
+          </div>` : ""}`
+      : `
+        <h2>📅 Ngày ${sel} <span class="hint">(${fmtDate(addDays(p.start, sel - 1))} · ~${dayMinutes(selDayObj.tasks)} phút)</span></h2>
+        ${sel > idx ? `<p class="hint">Bài của ngày sau — bạn có thể học trước.</p>` : ""}
+        ${selDayObj.tasks.map((t) => taskHTML(t)).join("")}
+        ${idx <= N ? `<p><a href="#" id="backtoday">← Về bài hôm nay</a></p>` : ""}`}
+
+      <h2>🗓️ Lịch học</h2>
+      <div class="card">
+        <div class="cal">${days.map((d) => {
+          const exam = d.tasks.some((t) => t.type === "check" || t.type === "final");
+          return `<button class="${dayClass(d)} ${d.day === idx ? "today" : ""} ${d.day === sel ? "sel" : ""}" data-day="${d.day}" title="${esc(fmtDate(addDays(p.start, d.day - 1)))}">${d.day}${exam ? "★" : ""}<small>${parseKey(addDays(p.start, d.day - 1)).getDate()}/${parseKey(addDays(p.start, d.day - 1)).getMonth() + 1}</small></button>`;
+        }).join("")}</div>
+        <p class="hint legend-row"><span class="dot done"></span>Xong <span class="dot partial"></span>Đang làm <span class="dot missed"></span>Bỏ lỡ (cần học bù) <span class="dot"></span>Chưa tới · ★ Ngày kiểm tra</p>
+      </div>
+
+      <details class="card">
+        <summary><b>ℹ️ Lộ trình hoạt động thế nào?</b></summary>
+        <ul class="notes">
+          <li>Mỗi ngày có từ mới, một bài ngữ pháp hoặc đọc hiểu (hoặc ôn tập), và luyện nghe hoặc nói. Tổng khoảng ${avgMinutes(p.level, p.pace)} phút.</li>
+          <li>Bài ngữ pháp và đọc hiểu cần đạt <b>60%</b>; bài kiểm tra tuần và thi cuối khóa cần đạt <b>70%</b>. Chưa đạt thì làm lại.</li>
+          <li>Hôm nào chưa xong, bài sẽ nằm trong <b>Bài học bù</b>. Hôm sau học cả bài bù lẫn bài mới để không bị trễ ngày về đích.</li>
+          <li>Học xong sớm? Bạn có thể học trước bài ngày mai.</li>
+          <li>Bận quá nhiều ngày, không bù kịp? Dùng nút <b>Lùi lộ trình</b>: lộ trình bắt đầu lại từ ngày đầu tiên bạn còn nợ bài, ngày về đích lùi theo.</li>
+        </ul>
+      </details>
+
+      <div class="row">
+        ${I.behind && !I.finished ? `<button class="btn secondary small" id="shift">⏪ Lùi lộ trình</button>` : ""}
+        <button class="btn secondary small" id="newplan">🔄 Đổi lộ trình</button>
+      </div>`);
+
+    const all = days.flatMap((d) => d.tasks);
+    $view.querySelectorAll("[data-task]").forEach((el) => {
+      const go = () => startTask(all.find((t) => t.key === el.dataset.task));
+      el.onclick = go;
+      el.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } };
+    });
+    $view.querySelectorAll("[data-day]").forEach((b) => (b.onclick = () => planView(Number(b.dataset.day))));
+    on("ahead", () => planView(cur + 1));
+    on("backtoday", (e) => { e.preventDefault(); planView(); });
+    on("nextlvl", () => {
+      state.planHistory.push({ level: p.level, pace: p.pace, start: p.start, finished: today() });
+      state.plan = null;
+      save();
+      planSetup({ level: next, pace: p.pace });
+    });
+    on("shift", () => {
+      const first = days.find((d) => d.day < idx && d.tasks.some((t) => !taskDone(t))).day;
+      const newStart = addDays(today(), -(first - 1));
+      const by = diffDays(p.start, newStart);
+      if (!confirm(`Lùi lộ trình ${by} ngày?\n\nHôm nay sẽ là Ngày ${first}, ngày về đích mới là ${fmtDate(addDays(newStart, N - 1))}.`)) return;
+      p.start = newStart;
+      p.shifted = (p.shifted || 0) + by;
+      save();
+      planView();
+    });
+    on("newplan", () => {
+      if (!confirm("Hủy lộ trình hiện tại để tạo lộ trình mới?\n\nTừ vựng và bài học đã làm vẫn được giữ lại.")) return;
+      state.plan = null;
+      save();
+      planSetup({ level: p.level, pace: p.pace });
+    });
+  }
+
+  // Báo hoàn thành một nhiệm vụ và gợi ý bài tiếp theo
+  function taskComplete(t) {
+    const I = planInfo();
+    const nextTask = I && [...I.debt.map((x) => x.t), ...I.todayLeft][0];
+    html(`
+      <div class="card" style="text-align:center">
+        <div style="font-size:3rem">✅</div>
+        <h1>Hoàn thành: ${esc(t.title)}</h1>
+        <p class="hint">${nextTask ? `Hôm nay còn ${I.debt.length + I.todayLeft.length} bài (~${I.minutesLeft} phút).` : "Bạn đã xong hết bài hôm nay! 🎉"}</p>
+        <div class="row" style="justify-content:center">
+          ${nextTask ? `<button class="btn" id="nexttask">Bài tiếp theo: ${esc(nextTask.title)} →</button>` : ""}
+          <a class="btn secondary" href="#plan">📅 Về lộ trình</a>
+        </div>
+      </div>`);
+    on("nexttask", () => startTask(nextTask));
+  }
+
+  function startTask(t) {
+    if (!t || !state.plan) return planView();
+    const back = "#plan";
+    const mark = () => { if (state.plan) { state.plan.tasks[t.key] = today(); save(); } };
+    const levelWords = VOCAB.filter((w) => w.level === state.plan.level);
+    switch (t.type) {
+      case "words": {
+        const fresh = t.words.filter(isNew);
+        const reviews = shuffle(levelWords.filter((w) => !isNew(w) && cardState(w.id).due <= Date.now() && !t.words.includes(w))).slice(0, 20);
+        const queue = fresh.length || reviews.length ? [...reviews, ...shuffle(fresh)] : shuffle(t.words);
+        return runFlash({
+          title: `🃏 ${t.title}`,
+          sub: fresh.length || reviews.length
+            ? `${fresh.length} từ mới${reviews.length ? ` + ${reviews.length} từ cũ đến hạn ôn` : ""}. Nhìn từ, tự nhớ nghĩa, rồi chạm vào thẻ để kiểm tra.`
+            : "Bạn đã học các từ này rồi. Ôn lại một lượt nhé!",
+          queue, back,
+          onEnd: () => taskComplete(t),
+        });
+      }
+      case "grammar": return grammarLesson(t.ref, back);
+      case "reading": return readingLesson(t.ref, back);
+      case "listen": return runListening(t.items, { title: `🎧 ${t.title}`, back, onFinish: mark });
+      case "speak": return speakingList(t.items, { title: `🎤 ${t.title}`, back, onDone: () => { mark(); taskComplete(t); } });
+      case "review": return runQuiz({
+        title: `✅ ${t.title}`,
+        questions: vocabQuestions(t.words, 10, levelWords),
+        onAnswer: (q, ok) => { if (ok) grade(q.word.id, true, false); },
+        onFinish: (score) => { mark(); addXP(Math.round(score * 20)); },
+        again: () => startTask(t),
+        back,
+      });
+      case "check":
+      case "final": {
+        const final = t.type === "final";
+        const nGrammar = Math.min(final ? 10 : 8, t.lessons.reduce((a, g) => a + g.questions.length, 0));
+        const extra = final ? shuffle(PLACEMENT.filter((q) => q.level === t.level)).slice(0, 5).map((q) => ({ prompt: esc(q.q), options: q.options, answer: q.answer })) : [];
+        const nVocab = (final ? 30 : 20) - nGrammar - extra.length;
+        const questions = shuffle([...vocabQuestions(t.words, nVocab, levelWords), ...grammarQuestions(t.lessons, nGrammar), ...extra]);
+        return runQuiz({
+          title: `${final ? "🏆" : "📝"} ${t.title}`,
+          intro: `<b>${questions.length} câu</b> · cần đúng ít nhất <b>${Math.ceil(questions.length * EXAM_PASS)} câu (70%)</b> để qua. Bình tĩnh làm nhé!`,
+          questions,
+          onAnswer: (q, ok) => { if (ok && q.word) grade(q.word.id, true, false); },
+          onFinish: (score) => { if (score >= EXAM_PASS) mark(); addXP(Math.round(score * (final ? 50 : 30))); },
+          again: () => startTask(t),
+          back,
+          resultNote: (score) => score >= EXAM_PASS
+            ? `<div class="status ok">🎉 Đạt! ${final ? `Bạn đã vượt qua bài thi cuối khóa ${t.level}.` : "Bạn đã qua bài kiểm tra tuần."}</div>`
+            : `<div class="status warn">Chưa đạt 70%. Hãy ôn lại từ vựng và ngữ pháp rồi làm lại — bài này vẫn nằm trong lộ trình cho đến khi bạn qua.</div>`,
+        });
+      }
+    }
+    return planView();
+  }
+
   // ---------- Bài kiểm tra xếp trình độ ----------
   function runPlacement() {
     const qs = PLACEMENT.map((q) => ({ ...q, options: [...q.options, "Tôi không biết"] }));
@@ -622,10 +1063,11 @@
     const [hh, mm] = (state.reminder.time || "21:00").split(":");
     const d = new Date();
     const start = `${dateKey(d).replace(/-/g, "")}T${hh}${mm}00`;
-    const endDate = new Date(d.getFullYear(), d.getMonth(), d.getDate(), Number(hh), Number(mm) + 15);
+    const endDate = new Date(d.getFullYear(), d.getMonth(), d.getDate(), Number(hh), Number(mm) + (state.plan ? avgMinutes(state.plan.level, state.plan.pace) : 15));
     const end = `${dateKey(endDate).replace(/-/g, "")}T${String(endDate.getHours()).padStart(2, "0")}${String(endDate.getMinutes()).padStart(2, "0")}00`;
     const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
     const url = location.href.split("#")[0];
+    const mins = state.plan ? avgMinutes(state.plan.level, state.plan.pace) : 15;
     // Giờ "floating" (không kèm múi giờ) = theo giờ địa phương của thiết bị
     const ics = [
       "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//EnglishEasy//Reminder//VI", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
@@ -635,8 +1077,8 @@
       `DTSTART:${start}`,
       `DTEND:${end}`,
       "RRULE:FREQ=DAILY",
-      "SUMMARY:📗 Học tiếng Anh 15 phút",
-      `DESCRIPTION:Mở EnglishEasy và học từ vựng\\, ngữ pháp\\, nghe hoặc nói: ${url}`,
+      `SUMMARY:📗 Học tiếng Anh ${mins} phút`,
+      `DESCRIPTION:Mở EnglishEasy${state.plan ? " → Lộ trình\\, làm bài hôm nay và bài học bù (nếu có)" : " và học từ vựng\\, ngữ pháp\\, nghe hoặc nói"}: ${url}`,
       `URL:${url}`,
       "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Đến giờ học tiếng Anh rồi!", "TRIGGER:PT0M", "END:VALARM",
       "END:VEVENT", "END:VCALENDAR",
@@ -656,11 +1098,17 @@
     const now = new Date();
     const [hh, mm] = r.time.split(":").map(Number);
     const due = now.getHours() > hh || (now.getHours() === hh && now.getMinutes() >= mm);
-    if (due && r.lastNotified !== today() && todayXP() === 0) {
+    const I = planInfo();
+    const left = I && !I.finished ? I.debt.length + I.todayLeft.length : 0;
+    const need = I && !I.finished ? left > 0 : todayXP() === 0;
+    if (due && r.lastNotified !== today() && need) {
       r.lastNotified = today();
       save();
-      const n = new Notification("📗 Đến giờ học tiếng Anh rồi!", { body: `Từ của ngày: ${wordOfDay().word} – ${wordOfDay().vi}. Học 15 phút nhé!` });
-      n.onclick = () => { window.focus(); location.hash = "flashcards"; };
+      const body = left
+        ? `Lộ trình ${I.p.level}: hôm nay còn ${left} bài (~${I.minutesLeft} phút)${I.debt.length ? `, gồm ${I.debt.length} bài học bù` : ""}. Vào học ngay nhé!`
+        : `Từ của ngày: ${wordOfDay().word} – ${wordOfDay().vi}. Học 15 phút nhé!`;
+      const n = new Notification("📗 Đến giờ học tiếng Anh rồi!", { body });
+      n.onclick = () => { window.focus(); location.hash = left ? "plan" : "flashcards"; };
     }
   }
   setInterval(checkReminder, 30 * 1000);
@@ -686,11 +1134,11 @@
       </div>`).join("");
   }
 
-  function grammarLesson(g) {
+  function grammarLesson(g, back = "#grammar") {
     const uses = g.uses || [];
     const signals = g.signals ? g.signals.split(",").map((x) => x.trim()).filter(Boolean) : [];
     html(`
-      <a href="#grammar" class="hint">← Quay lại Ngữ pháp</a>
+      <a href="${back}" class="hint">← Quay lại ${back === "#plan" ? "Lộ trình" : "Ngữ pháp"}</a>
       <h1>${esc(g.vi || g.title)}</h1>
       <p class="sub">${g.vi ? `${esc(g.title)} · ` : ""}<span class="tag">${g.level}</span> ${g.tense ? `<span class="tag">Thì ${g.tense}/12</span>` : ""}</p>
 
@@ -719,10 +1167,10 @@
         <p style="margin-top:0">Đã nắm được cấu trúc? Hãy làm bài để ghi nhớ nhé!</p>
         <button class="btn" id="practice">✍️ Bắt đầu luyện tập (${g.questions.length} câu) →</button>
       </div>`);
-    on("practice", () => grammarPractice(g));
+    on("practice", () => grammarPractice(g, back));
   }
 
-  function grammarPractice(g) {
+  function grammarPractice(g, back = "#grammar") {
     runQuiz({
       title: `Luyện tập: ${g.vi || g.title}`,
       intro: `<details><summary><b>📐 Xem lại cấu trúc</b></summary>${structureHTML(g)}</details>`,
@@ -732,20 +1180,20 @@
         return { prompt: esc(q.q), options: opts.map((x) => x.o), answer: opts.findIndex((x) => x.i === q.answer), why: q.why };
       }),
       onFinish: (score) => { markDone(g.id, score); addXP(Math.round(score * 15)); },
-      again: () => grammarPractice(g),
-      back: "#grammar",
+      again: () => grammarPractice(g, back),
+      back,
     });
   }
 
-  function readingLesson(r) {
+  function readingLesson(r, back = "#reading") {
     runQuiz({
       title: r.title,
       intro: `<div class="row" style="margin-bottom:10px"><button class="btn secondary small" id="readall">🔊 Nghe cả bài</button></div><div class="passage">${enHTML(r.text)}</div><p class="hint" style="margin-bottom:0">💡 Chạm vào từ bất kỳ để xem nghĩa; bấm "Dịch cả câu" để hiểu cả câu.</p>`,
       keepIntro: true,
       questions: r.questions.map((q) => ({ prompt: esc(q.q), options: q.options, answer: q.answer })),
       onFinish: (score) => { markDone(r.id, score); addXP(Math.round(score * 15)); },
-      again: () => readingLesson(r),
-      back: "#reading",
+      again: () => readingLesson(r, back),
+      back,
       afterRender: () => {
         on("readall", () => speak(r.text));
       },
@@ -753,12 +1201,13 @@
   }
 
   // Bộ máy trắc nghiệm dùng chung
-  function runQuiz({ title, intro = "", keepIntro = false, questions, onAnswer, onFinish, again, back, afterRender }) {
+  function runQuiz({ title, intro = "", keepIntro = false, questions, onAnswer, onFinish, again, back, afterRender, resultNote }) {
     let i = 0, correct = 0;
     function render() {
       if (i >= questions.length) {
-        onFinish && onFinish(correct / questions.length);
-        html(resultCard(title, correct, questions.length, back));
+        const score = correct / questions.length;
+        onFinish && onFinish(score);
+        html(resultCard(title, correct, questions.length, back) + (resultNote ? resultNote(score) : ""));
         on("again", again);
         return;
       }
@@ -806,7 +1255,7 @@
         <p></p>
         <div class="row" style="justify-content:center">
           <button class="btn" id="again">Làm lại</button>
-          <a class="btn secondary" href="${back || "#home"}">${back ? "Bài khác" : "Về trang chủ"}</a>
+          <a class="btn secondary" href="${back || "#home"}">${back === "#plan" ? "📅 Về lộ trình" : back ? "Bài khác" : "Về trang chủ"}</a>
         </div>
       </div>`;
   }
