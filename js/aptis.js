@@ -7,7 +7,19 @@ function aptisModule(EE) {
   const $view = document.getElementById("view");
   const COMP = Object.fromEntries(APTIS_INFO.components.map((c) => [c.id, c]));
   const LETTERS = "ABCDEFGH";
-  const store = () => { const s = EE.state(); if (!s.aptis) s.aptis = { best: {}, history: [] }; return s.aptis; };
+  const store = () => {
+    const s = EE.state();
+    if (!s.aptis) s.aptis = { best: {}, history: [] };
+    const a = s.aptis;
+    if (!a.stats) a.stats = {};  // "reading:p3" → {ok, total}: tỉ lệ đúng theo dạng bài
+    if (!a.seen) a.seen = {};    // "t2:reading:p3" → số lần đã làm
+    if (!a.wrong) a.wrong = [];  // sổ câu sai: mã câu hỏi, ví dụ "t1|g|4"
+    return a;
+  };
+  // Ngữ cảnh khi được mở từ Lộ trình: nút quay lại + báo hoàn thành
+  let ctx = null;
+  const backHref = () => (ctx ? ctx.back : "#aptis");
+  const backLabel = () => (ctx ? "📅 Về lộ trình" : "Về trang Aptis");
   const wc = (t) => (String(t || "").match(/[A-Za-zÀ-ỹ0-9][A-Za-zÀ-ỹ0-9'’-]*/g) || []).length;
   const toLevel = (score) => APTIS_INFO.scale.find((x) => score >= x.min).level;
   const to50 = (got, max) => (max ? Math.round((got / max) * 50) : 0);
@@ -72,45 +84,46 @@ function aptisModule(EE) {
     if (comp === "gv") {
       if (want("grammar")) for (let i = 0; i < test.grammar.length; i += 5)
         P.push({ type: "mcq", title: `Ngữ pháp · Câu ${i + 1}–${Math.min(i + 5, test.grammar.length)}`, instr: "Choose the word or phrase that best completes each sentence or conversation.",
-          items: test.grammar.slice(i, i + 5).map(([q, o, a, why]) => mcqItem(blank(q), o, a, why)) });
+          pid: "gv:grammar", items: test.grammar.slice(i, i + 5).map(([q, o, a, why], j) => ({ ...mcqItem(blank(q), o, a, why), ref: `${test.id}|g|${i + j}` })) });
       if (want("vocab")) test.vocab.forEach((v, k) => {
         const options = [...v.pairs.map((p) => p[1]), ...v.extra].sort((a, b) => a.localeCompare(b));
-        P.push({ type: "match", title: `Từ vựng · Nhóm ${k + 1}`, instr: v.instr, prompts: v.pairs.map((p) => p[0]), options, answers: v.pairs.map((p) => options.indexOf(p[1])) });
+        P.push({ type: "match", pid: "gv:vocab", title: `Từ vựng · Nhóm ${k + 1}`, instr: v.instr, prompts: v.pairs.map((p) => p[0]), options, answers: v.pairs.map((p) => options.indexOf(p[1])),
+          refs: v.pairs.map((_, j) => `${test.id}|v|${k}|${j}`) });
       });
     }
     if (comp === "reading") {
       const r = test.reading;
-      if (want("p1")) P.push({ type: "gap", title: "Phần 1 – Hiểu câu", instr: "Read the text. Choose the best word for each gap.", heading: r.p1.title, text: r.p1.text,
+      if (want("p1")) P.push({ type: "gap", pid: "reading:p1", title: "Phần 1 – Hiểu câu", instr: "Read the text. Choose the best word for each gap.", heading: r.p1.title, text: r.p1.text,
         gaps: r.p1.gaps.map(([o, a]) => mcqItem("", o, a)) });
       if (want("p2")) r.p2.forEach((s, k) => {
         const rest = s.sentences.slice(1);
         let init = shuffle(rest.map((_, i) => i));
         while (init.every((v, i) => v === i)) init = shuffle(init);
-        P.push({ type: "order", title: `Phần 2 – Sắp xếp câu (${k + 1}/${r.p2.length})`, instr: "Put the sentences in the right order. The first sentence is done for you.", heading: s.title, first: s.sentences[0], rest, init });
+        P.push({ type: "order", pid: "reading:p2", title: `Phần 2 – Sắp xếp câu (${k + 1}/${r.p2.length})`, instr: "Put the sentences in the right order. The first sentence is done for you.", heading: s.title, first: s.sentences[0], rest, init });
       });
-      if (want("p3")) P.push({ type: "opinion", title: "Phần 3 – Nối ý kiến", instr: r.p3.topic + " Read the texts and answer the questions.", people: r.p3.people, qs: r.p3.qs });
+      if (want("p3")) P.push({ type: "opinion", pid: "reading:p3", title: "Phần 3 – Nối ý kiến", instr: r.p3.topic + " Read the texts and answer the questions.", people: r.p3.people, qs: r.p3.qs });
       if (want("p4")) {
         const heads = shuffle([...r.p4.headings, r.p4.extra]);
-        P.push({ type: "headings", title: "Phần 4 – Chọn tiêu đề", instr: "Read the text. Choose the best heading for each paragraph. There is one heading you do not need.", heading: r.p4.title, paras: r.p4.paras, headings: heads, answers: r.p4.headings.map((h) => heads.indexOf(h)) });
+        P.push({ type: "headings", pid: "reading:p4", title: "Phần 4 – Chọn tiêu đề", instr: "Read the text. Choose the best heading for each paragraph. There is one heading you do not need.", heading: r.p4.title, paras: r.p4.paras, headings: heads, answers: r.p4.headings.map((h) => heads.indexOf(h)) });
       }
     }
     if (comp === "listening") {
       const l = test.listening;
-      if (want("p1")) l.p1.forEach((it, k) => P.push({ type: "lmcq", title: `Phần 1 – Câu ${k + 1}/${l.p1.length}`, instr: "Listen and choose the correct answer.", lines: it.lines, item: mcqItem(esc(it.q), it.options, it.answer, it.why) }));
-      if (want("p2")) P.push({ type: "lmatch", title: "Phần 2 – Nối thông tin", instr: l.p2.topic, speakers: l.p2.speakers, options: l.p2.options, answers: l.p2.answers });
-      if (want("p3")) P.push({ type: "lmwb", title: "Phần 3 – Ý kiến", instr: l.p3.topic, lines: l.p3.lines, qs: l.p3.qs });
-      if (want("p4")) l.p4.forEach((m, k) => P.push({ type: "lmono", title: `Phần 4 – Bài nói dài (${k + 1}/${l.p4.length})`, instr: m.intro + " Choose the correct answers.", lines: m.lines,
+      if (want("p1")) l.p1.forEach((it, k) => P.push({ type: "lmcq", pid: "listening:p1", title: `Phần 1 – Câu ${k + 1}/${l.p1.length}`, instr: "Listen and choose the correct answer.", lines: it.lines, item: { ...mcqItem(esc(it.q), it.options, it.answer, it.why), ref: `${test.id}|l|${k}` } }));
+      if (want("p2")) P.push({ type: "lmatch", pid: "listening:p2", title: "Phần 2 – Nối thông tin", instr: l.p2.topic, speakers: l.p2.speakers, options: l.p2.options, answers: l.p2.answers });
+      if (want("p3")) P.push({ type: "lmwb", pid: "listening:p3", title: "Phần 3 – Ý kiến", instr: l.p3.topic, lines: l.p3.lines, qs: l.p3.qs });
+      if (want("p4")) l.p4.forEach((m, k) => P.push({ type: "lmono", pid: "listening:p4", title: `Phần 4 – Bài nói dài (${k + 1}/${l.p4.length})`, instr: m.intro + " Choose the correct answers.", lines: m.lines,
         items: m.qs.map(([q, o, a]) => mcqItem(esc(q), o, a)) }));
     }
     if (comp === "writing") {
       const w = test.writing;
-      if (want("p1")) P.push({ type: "write", part: 1, title: "Phần 1 – Trả lời ngắn", instr: w.p1.intro, context: w.context,
+      if (want("p1")) P.push({ type: "write", part: 1, pid: "writing:p1", title: "Phần 1 – Trả lời ngắn", instr: w.p1.intro, context: w.context,
         fields: w.p1.qs.map((q, i) => ({ q, min: 1, max: 5, sample: w.p1.sample[i], short: true })) });
-      if (want("p2")) P.push({ type: "write", part: 2, title: "Phần 2 – Điền biểu mẫu", instr: w.p2.prompt, context: w.context,
+      if (want("p2")) P.push({ type: "write", part: 2, pid: "writing:p2", title: "Phần 2 – Điền biểu mẫu", instr: w.p2.prompt, context: w.context,
         fields: [{ q: "", min: 20, max: 30, sample: w.p2.sample }] });
-      if (want("p3")) P.push({ type: "write", part: 3, title: "Phần 3 – Trò chuyện trong nhóm", instr: w.p3.intro, context: w.context,
+      if (want("p3")) P.push({ type: "write", part: 3, pid: "writing:p3", title: "Phần 3 – Trò chuyện trong nhóm", instr: w.p3.intro, context: w.context,
         fields: w.p3.qs.map(([who, q, sample]) => ({ who, q, min: 30, max: 40, sample })) });
-      if (want("p4")) P.push({ type: "write", part: 4, title: "Phần 4 – Viết email", instr: "Read the email from the club and write two emails.", context: w.context, email: w.p4.email,
+      if (want("p4")) P.push({ type: "write", part: 4, pid: "writing:p4", title: "Phần 4 – Viết email", instr: "Read the email from the club and write two emails.", context: w.context, email: w.p4.email,
         fields: [
           { q: w.p4.informal.task, min: 40, max: 60, sample: w.p4.informal.sample, kind: "informal", label: "✉️ Email cho bạn (khoảng 50 từ)" },
           { q: w.p4.formal.task, min: 120, max: 150, sample: w.p4.formal.sample, kind: "formal", label: "📨 Email trang trọng (120–150 từ)" },
@@ -185,23 +198,26 @@ function aptisModule(EE) {
   const mark = (ok) => (ok ? "✔" : "✘");
   function gradePage(p, a) {
     let got = 0, max = 0, out = "";
+    const marks = []; // [mã câu, đúng/sai] để cập nhật sổ câu sai
     const line = (ok, text, extra = "") => `<div class="ap-rev ${ok ? "ok" : "no"}">${mark(ok)} ${text}${extra}</div>`;
     switch (p.type) {
       case "mcq":
       case "lmono":
         p.items.forEach((it, k) => {
           const ok = a[k] === it.answer; max++; if (ok) got++;
+          if (it.ref) marks.push([it.ref, ok]);
           out += line(ok, `${it.prompt.replace('<span class="blank">______</span>', `<b>${esc(it.options[it.answer])}</b>`)}`,
             `${ok ? "" : ` <span class="hint">· bạn chọn: ${a[k] === undefined ? "(bỏ trống)" : esc(it.options[a[k]])}</span>`}${it.why ? `<div class="hint">💡 ${esc(it.why)}</div>` : ""}`);
         });
         break;
       case "lmcq": {
         const it = p.item, ok = a[0] === it.answer; max++; if (ok) got++;
+        if (it.ref) marks.push([it.ref, ok]);
         out += line(ok, `${it.prompt} → <b>${esc(it.options[it.answer])}</b>`, `${ok ? "" : ` <span class="hint">· bạn chọn: ${a[0] === undefined ? "(bỏ trống)" : esc(it.options[a[0]])}</span>`}${it.why ? `<div class="hint">💡 ${esc(it.why)}</div>` : ""}`);
         break;
       }
       case "match":
-        p.prompts.forEach((pr, k) => { const ok = a[k] === p.answers[k]; max++; if (ok) got++; out += line(ok, `${blank(pr)} → <b>${esc(p.options[p.answers[k]])}</b>`, ok ? "" : ` <span class="hint">· bạn chọn: ${a[k] === undefined ? "(bỏ trống)" : esc(p.options[a[k]])}</span>`); });
+        p.prompts.forEach((pr, k) => { const ok = a[k] === p.answers[k]; max++; if (ok) got++; if (p.refs) marks.push([p.refs[k], ok]); out += line(ok, `${blank(pr)} → <b>${esc(p.options[p.answers[k]])}</b>`, ok ? "" : ` <span class="hint">· bạn chọn: ${a[k] === undefined ? "(bỏ trống)" : esc(p.options[a[k]])}</span>`); });
         break;
       case "gap":
         p.gaps.forEach((g, k) => { const ok = a[k] === g.answer; max++; if (ok) got++; out += line(ok, `Chỗ trống ${k + 1}: <b>${esc(g.options[g.answer])}</b>`, ok ? "" : ` <span class="hint">· bạn chọn: ${a[k] === undefined ? "(bỏ trống)" : esc(g.options[a[k]])}</span>`); });
@@ -228,12 +244,76 @@ function aptisModule(EE) {
       }
     }
     if (p.lines && p.type !== "lmatch") out += `<details class="ap-script-box"><summary>📜 Xem lời thoại (chạm vào từ để dịch)</summary>${p.lines.map(([who, t]) => `<p><b>${who === "M" ? "Man" : who === "W" ? "Woman" : "Speaker"}:</b> ${enHTML(t)}</p>`).join("")}</details>`;
-    return { got, max, out };
+    return { got, max, out, marks };
+  }
+
+  // ---------- Thống kê dạng bài + sổ câu sai ----------
+  // results: [{ pid, got, max, marks }]
+  function record(test, results) {
+    const st = store();
+    const real = test && !test.review;
+    const seenPids = new Set();
+    results.forEach((r) => {
+      if (real && r.pid && r.max) {
+        const x = (st.stats[r.pid] = st.stats[r.pid] || { ok: 0, total: 0 });
+        x.ok += r.got; x.total += r.max;
+        seenPids.add(r.pid);
+      }
+      (r.marks || []).forEach(([ref, ok]) => {
+        const i = st.wrong.indexOf(ref);
+        if (ok && i >= 0) st.wrong.splice(i, 1);
+        if (!ok && i < 0) st.wrong.unshift(ref);
+      });
+    });
+    seenPids.forEach((pid) => { const k = `${test.id}:${pid}`; st.seen[k] = (st.seen[k] || 0) + 1; });
+    st.wrong = st.wrong.slice(0, 120);
+  }
+
+  // Dựng lại câu hỏi từ mã trong sổ câu sai
+  function wrongPages(refs) {
+    const mcq = [], pages = [];
+    refs.forEach((ref) => {
+      const [tid, kind, a, b] = ref.split("|");
+      const t = APTIS_TESTS.find((x) => x.id === tid);
+      if (!t) return;
+      if (kind === "g" && t.grammar[a]) {
+        const [q, o, ans, why] = t.grammar[a];
+        mcq.push({ ...mcqItem(blank(q), o, ans, why), ref });
+      } else if (kind === "v" && t.vocab[a] && t.vocab[a].pairs[b]) {
+        const v = t.vocab[a], [pr, ans] = v.pairs[b];
+        const others = shuffle([...v.extra, ...v.pairs.map((x) => x[1]).filter((x) => x !== ans)]).slice(0, 2);
+        const label = { synonym: "Từ đồng nghĩa với", definition: "Từ đúng với định nghĩa", sentence: "Điền vào câu", collocation: "Từ thường đi với" }[v.kind] || "Chọn từ";
+        mcq.push({ ...mcqItem(`${label}: <b>${blank(pr)}</b>`, [ans, ...others], 0), ref });
+      } else if (kind === "l" && t.listening.p1[a]) {
+        const it = t.listening.p1[a];
+        pages.push({ type: "lmcq", title: "Nghe lại", instr: "Listen and choose the correct answer.", lines: it.lines, item: { ...mcqItem(esc(it.q), it.options, it.answer, it.why), ref } });
+      }
+    });
+    const out = [];
+    for (let i = 0; i < mcq.length; i += 5) out.push({ type: "mcq", title: `Ngữ pháp & từ vựng · ${i + 1}–${Math.min(i + 5, mcq.length)}`, instr: "Choose the best answer.", items: mcq.slice(i, i + 5) });
+    return [...out, ...pages];
+  }
+
+  // Tỉ lệ đúng theo dạng bài (chỉ những dạng đã làm)
+  function weakness() {
+    const st = store();
+    return PART_LIST.map((p) => {
+      const pid = `${p.comp}:${p.part}`, x = st.stats[pid];
+      return x && x.total ? { ...p, pid, pct: Math.round((x.ok / x.total) * 100), total: x.total } : null;
+    }).filter(Boolean).sort((a, b) => a.pct - b.pct);
+  }
+  // Đề nên dùng để luyện một dạng bài: đề làm ít lần nhất (ưu tiên đề hợp trình độ)
+  function pickTest(pid, pool) {
+    const st = store();
+    const list = pool && pool.length ? pool : APTIS_TESTS;
+    return list.reduce((best, t) => ((st.seen[`${t.id}:${pid}`] || 0) < (st.seen[`${best.id}:${pid}`] || 0) ? t : best), list[0]);
   }
 
   // ---------- Bộ máy làm bài ----------
-  function runExam({ test, comp, part, practice }) {
-    const pages = buildPages(test, comp, part);
+  function runExam(opts) {
+    const { test, comp, part, practice, label } = opts;
+    const pages = opts.pages || buildPages(test, comp, part);
+    const again = opts.again || (() => runExam(opts));
     const ans = pages.map(() => ({}));
     const draftKey = `englisheasy:aptis-draft:${test.id}:${comp}:${part || "all"}`;
     if (comp === "writing") { try { const d = JSON.parse(localStorage.getItem(draftKey)); if (d && d.length === pages.length) d.forEach((x, i) => Object.assign(ans[i], x)); } catch { /* bỏ qua */ } }
@@ -241,7 +321,7 @@ function aptisModule(EE) {
     const timed = !practice && !part;
     let left = timed ? COMP[comp].time * 60 : 0;
     let idx = 0, timer = null, finished = false;
-    const title = `${COMP[comp].icon} ${COMP[comp].name} · ${test.title}${part ? " · Luyện tập" : ""}`;
+    const title = label || `${COMP[comp].icon} ${COMP[comp].name} · ${test.title}${part ? " · Luyện tập" : ""}`;
     const answered = (i) => (pages[i].type === "order" ? !!ans[i].order : Object.values(ans[i]).some((v) => v !== "" && v !== undefined));
 
     function tick() {
@@ -258,7 +338,7 @@ function aptisModule(EE) {
       const p = pages[idx];
       html(`
         <div class="ap-top">
-          <a href="#aptis" class="hint">← Thoát</a>
+          <a href="${backHref()}" class="hint">← Thoát</a>
           <b class="ap-ttl">${esc(title)}</b>
           ${timed ? `<span id="ap-timer" class="tag ap-timer">⏱ ${mmss(left)}</span>` : `<span class="tag">Không giới hạn giờ</span>`}
         </div>
@@ -316,9 +396,10 @@ function aptisModule(EE) {
       if (comp === "writing") return writingReview({ test, comp, part, pages, ans, practice, draftKey });
       const results = pages.map((p, i) => ({ p, ...gradePage(p, ans[i]) }));
       const got = results.reduce((s, r) => s + r.got, 0), max = results.reduce((s, r) => s + r.max, 0);
-      finish({ test, comp, part, score: to50(got, max), detail: `${got}/${max} câu đúng`, body: results.map((r) => `
+      record(test, results.map((r) => ({ pid: r.p.pid, got: r.got, max: r.max, marks: r.marks })));
+      finish({ test, comp, part, label, score: to50(got, max), detail: `${got}/${max} câu đúng`, body: results.map((r) => `
         <details class="card" ${r.got < r.max ? "open" : ""}><summary><b>${esc(r.p.title)}</b> <span class="tag">${r.got}/${r.max}</span></summary>${r.out}</details>`).join(""),
-        again: () => runExam({ test, comp, part, practice }) });
+        again });
     }
 
     render();
@@ -326,10 +407,12 @@ function aptisModule(EE) {
   }
 
   // Kết quả + lưu điểm
-  function finish({ test, comp, part, score, detail, body, again }) {
+  function finish({ test, comp, part, label, score, detail, body, again }) {
     const level = toLevel(score);
     const st = store();
-    if (!part) {
+    const c = ctx;
+    if (c && c.onDone) c.onDone(score);
+    if (!part && !test.review) {
       const key = `${test.id}:${comp}`;
       st.best[key] = Math.max(st.best[key] || 0, score);
       st.history.unshift({ test: test.id, comp, score, level, date: new Date().toLocaleDateString("vi-VN") });
@@ -338,19 +421,21 @@ function aptisModule(EE) {
     save();
     addXP(Math.round(score / 2) + 5);
     html(`
-      <a href="#aptis" class="hint">← Luyện thi Aptis</a>
-      <h1>${COMP[comp].icon} Kết quả: ${esc(COMP[comp].name)}</h1>
+      <a href="${backHref()}" class="hint">← ${ctx ? "Lộ trình" : "Luyện thi Aptis"}</a>
+      <h1>${label ? esc(label) : `${COMP[comp].icon} Kết quả: ${esc(COMP[comp].name)}`}</h1>
       <div class="card hero">
         <div>
-          <p>${esc(test.title)}${part ? " · luyện tập từng phần" : ""}</p>
+          <p>${esc(test.title)}${part && !test.review ? " · luyện tập từng phần" : ""}</p>
           <h1 style="margin:4px 0;font-size:2.4rem">${score}<small style="font-size:1rem">/50</small></h1>
-          <p>${esc(detail)} · Trình độ ước tính: <b>${level}</b></p>
+          <p>${esc(detail)}${test.review ? "" : ` · Trình độ ước tính: <b>${level}</b>`}</p>
         </div>
-        <div class="ring" style="--p:${score * 2}"><div>${level}<small>ước tính</small></div></div>
+        <div class="ring" style="--p:${score * 2}"><div>${test.review ? `${score * 2}%` : level}<small>${test.review ? "đúng" : "ước tính"}</small></div></div>
       </div>
       <p class="hint">⚠️ Điểm và trình độ chỉ là <b>ước tính</b> để bạn tự luyện, quy đổi theo tỉ lệ câu đúng – không phải thang chấm chính thức của British Council.</p>
+      ${c && c.onDone ? `<div class="status ok">✅ Đã ghi nhận bài luyện Aptis trong lộ trình hôm nay.</div>` : ""}
       ${body}
-      <div class="row"><button class="btn" id="again">↻ Làm lại</button><a class="btn secondary" href="#aptis">Về trang Aptis</a></div>`);
+      ${!test.review && st.wrong.length ? `<p class="hint">📕 Sổ câu sai đang có <b>${st.wrong.length}</b> câu. Ôn lại ở trang Luyện thi Aptis.</p>` : ""}
+      <div class="row"><button class="btn" id="again">↻ Làm lại</button><a class="btn secondary" href="${backHref()}">${backLabel()}</a></div>`);
     on("again", again);
   }
 
@@ -406,7 +491,7 @@ function aptisModule(EE) {
   function writingReview({ test, comp, part, pages, ans, practice, draftKey }) {
     const res = pages.map((p, i) => ({ p, a: ans[i], ...writingChecks(p, ans[i]) }));
     html(`
-      <a href="#aptis" class="hint">← Luyện thi Aptis</a>
+      <a href="${backHref()}" class="hint">← Luyện thi Aptis</a>
       <h1>✍️ Chấm bài Viết · ${esc(test.title)}</h1>
       <p class="sub">Phần Viết thật do giám khảo chấm. Ở đây app <b>kiểm tra tự động</b> (số từ, bố cục, văn phong) và gợi ý điểm. Hãy so bài của bạn với <b>bài mẫu</b>, rồi tự điều chỉnh điểm cho trung thực.</p>
       ${res.map((r, i) => `
@@ -434,7 +519,13 @@ function aptisModule(EE) {
     on("ap-edit", () => runExam({ test, comp, part, practice }));
     on("ap-score", () => {
       let got = 0, max = 0;
-      $view.querySelectorAll("[data-rate]").forEach((s) => { got += Number(s.value); max += MAXP[res[Number(s.dataset.rate)].p.part]; });
+      const parts = [];
+      $view.querySelectorAll("[data-rate]").forEach((s) => {
+        const pg = res[Number(s.dataset.rate)].p, m = MAXP[pg.part];
+        got += Number(s.value); max += m;
+        parts.push({ pid: pg.pid, got: Number(s.value), max: m });
+      });
+      record(test, parts);
       localStorage.removeItem(draftKey);
       finish({ test, comp, part, score: to50(got, max), detail: `Tự chấm ${got}/${max} điểm`,
         body: `<div class="card hint">Mẹo: viết lại bài sau 1–2 ngày, cố dùng thêm 2–3 cấu trúc từ bài mẫu. Đó là cách tiến bộ nhanh nhất ở kỹ năng Viết.</div>`,
@@ -463,7 +554,7 @@ function aptisModule(EE) {
 
     function intro() {
       html(`
-        <a href="#aptis" class="hint">← Thoát</a>
+        <a href="${backHref()}" class="hint">← Thoát</a>
         <h1>🎤 Nói · ${esc(test.title)}${part ? " · Luyện tập" : ""}</h1>
         <div class="card" id="sp-stage">
           <p>Bài nói gồm <b>${steps.length} câu hỏi</b>. Mỗi câu được đọc to; ${steps.some((s) => s.prep) ? "phần 4 có 1 phút chuẩn bị, " : ""}sau đó đồng hồ đếm ngược thời gian nói (30 giây, 45 giây hoặc 2 phút).</p>
@@ -481,7 +572,7 @@ function aptisModule(EE) {
 
     function stage(step, phase, secs) {
       return `
-        <div class="ap-top"><a href="#aptis" class="hint" id="sp-quit">← Thoát</a><b class="ap-ttl">🎤 ${esc(step.title)}</b><span class="tag">${i + 1}/${steps.length}</span></div>
+        <div class="ap-top"><a href="${backHref()}" class="hint" id="sp-quit">← Thoát</a><b class="ap-ttl">🎤 ${esc(step.title)}</b><span class="tag">${i + 1}/${steps.length}</span></div>
         <div class="progress"><div style="width:${(i / steps.length) * 100}%"></div></div>
         ${step.pics ? `<div class="grid-2">${step.pics.map((p) => `<div class="card ap-pic"><div class="ap-emoji">${p.emoji}</div><div class="hint">${esc(p.desc)}</div></div>`).join("")}</div>` : ""}
         <div class="card" id="sp-stage">
@@ -580,7 +671,7 @@ function aptisModule(EE) {
     function review() {
       const parts = [...new Set(steps.map((s) => s.part))];
       html(`
-        <a href="#aptis" class="hint">← Luyện thi Aptis</a>
+        <a href="${backHref()}" class="hint">← Luyện thi Aptis</a>
         <h1>🎤 Nghe lại & tự chấm · ${esc(test.title)}</h1>
         <p class="sub">Nghe lại bài nói của bạn, so với <b>câu trả lời mẫu</b> (chạm vào từ để dịch, bấm 🔊 để nghe). Sau đó tự chấm từng phần thật trung thực.</p>
         ${steps.map((s, k) => `
@@ -605,7 +696,13 @@ function aptisModule(EE) {
       $view.querySelectorAll("[data-say]").forEach((b) => (b.onclick = (e) => { e.preventDefault(); speakLines([["W", steps[Number(b.dataset.say)].sample]]); }));
       on("ap-score", () => {
         let got = 0, max = 0;
-        $view.querySelectorAll("[data-rate]").forEach((s) => { got += Number(s.value); max += SPMAX[Number(s.dataset.rate)]; });
+        const parts = [];
+        $view.querySelectorAll("[data-rate]").forEach((s) => {
+          const pt = Number(s.dataset.rate);
+          got += Number(s.value); max += SPMAX[pt];
+          parts.push({ pid: `speaking:p${pt}`, got: Number(s.value), max: SPMAX[pt] });
+        });
+        record(test, parts);
         finish({ test, comp: "speaking", part, score: to50(got, max), detail: `Tự chấm ${got}/${max} điểm`,
           body: `<div class="card hint">Mẹo: ghi âm lại cùng một câu hỏi 2–3 lần, mỗi lần thêm một ý hoặc một cấu trúc mới từ câu trả lời mẫu.</div>`,
           again: () => runSpeaking({ test, part, practice }) });
@@ -642,7 +739,54 @@ function aptisModule(EE) {
     return runExam({ test, comp, part, practice });
   }
 
+  // Nhóm đề theo độ khó
+  const GROUPS = [
+    { name: "🌱 Cơ bản (A2–B1)", ids: ["t1", "t2"] },
+    { name: "🌿 Trung cấp (B1–B2)", ids: ["t3", "t4"] },
+    { name: "🌳 Nâng cao (B2–C2) · luyện cho Aptis Advanced", ids: ["t5"] },
+  ];
+  const testGroups = () => {
+    const used = new Set(GROUPS.flatMap((g) => g.ids));
+    const gs = GROUPS.map((g) => ({ ...g, tests: g.ids.map((id) => APTIS_TESTS.findIndex((t) => t.id === id)).filter((i) => i >= 0) })).filter((g) => g.tests.length);
+    const rest = APTIS_TESTS.map((t, i) => (used.has(t.id) ? -1 : i)).filter((i) => i >= 0);
+    if (rest.length) gs.push({ name: "📚 Đề khác", tests: rest });
+    return gs;
+  };
+
+  function weakPanel(st) {
+    const w = weakness();
+    if (!w.length && !st.wrong.length) return `
+      <h2>📊 Điểm mạnh – điểm yếu</h2>
+      <div class="card hint">Làm vài bài thi hoặc bài luyện, app sẽ thống kê tỉ lệ đúng theo từng dạng bài và gợi ý dạng bạn cần ôn nhất.</div>`;
+    const weak = w.filter((x) => x.pct < 70).slice(0, 3);
+    const color = (p) => (p >= 80 ? "good" : p >= 60 ? "mid" : "bad");
+    return `
+      <h2>📊 Điểm mạnh – điểm yếu</h2>
+      ${weak.length ? `<div class="card notice">
+        <b>🎯 Nên ôn trước:</b>
+        ${weak.map((x) => `<div class="ap-match"><span class="ap-left">${COMP[x.comp].icon} ${esc(x.name)} <span class="tag">${x.pct}% đúng</span></span>
+          <button class="btn small" data-weak="${x.pid}">Luyện ngay →</button></div>`).join("")}
+      </div>` : w.length ? `<div class="status ok">👏 Mọi dạng bài đã làm đều đạt từ 70% trở lên. Hãy thử đề khó hơn!</div>` : ""}
+      ${w.length ? `<details class="card"><summary><b>Tỉ lệ đúng theo dạng bài</b> <span class="hint">(${w.length}/${PART_LIST.length} dạng đã làm)</span></summary>
+        ${w.map((x) => `<div class="ap-bar"><span>${COMP[x.comp].icon} ${esc(x.name)}</span><div class="ap-barbox"><div class="${color(x.pct)}" style="width:${x.pct}%"></div></div><b>${x.pct}%</b></div>`).join("")}
+        <p class="hint" style="margin-bottom:0">Viết và Nói tính theo điểm bạn tự chấm. Dạng bài dưới 70% sẽ được gợi ý luyện lại.</p>
+      </details>` : ""}
+      ${st.wrong.length ? `<div class="card row" style="justify-content:space-between">
+        <span>📕 <b>Sổ câu sai:</b> ${st.wrong.length} câu ngữ pháp, từ vựng và nghe bạn từng làm sai. Làm đúng thì câu sẽ được gạch khỏi sổ.</span>
+        <button class="btn" id="ap-wrong">Ôn ${Math.min(st.wrong.length, 15)} câu sai →</button></div>` : ""}`;
+  }
+
+  function reviewWrong() {
+    const st = store();
+    const refs = st.wrong.slice(0, 15);
+    const pages = wrongPages(refs);
+    if (!pages.length) return aptisHome();
+    const test = { id: "review", title: "Sổ câu sai", review: true };
+    runExam({ test, comp: "gv", part: "review", practice: true, pages, label: "📕 Ôn câu sai", again: reviewWrong });
+  }
+
   function aptisHome() {
+    ctx = null;
     const st = store();
     const comps = APTIS_INFO.components;
     html(`
@@ -655,6 +799,8 @@ function aptisModule(EE) {
         <div style="font-size:4rem">🏅</div>
       </div>
 
+      ${weakPanel(st)}
+
       <h2>📋 Cấu trúc bài thi</h2>
       <div class="card table-wrap"><table class="gtable">
         <thead><tr><th>Phần thi</th><th>Thời gian</th><th>Nội dung</th></tr></thead>
@@ -664,16 +810,17 @@ function aptisModule(EE) {
       <p class="hint">Mỗi kỹ năng được chấm trên thang 0–50 và quy ra trình độ CEFR (A0 → C). Định dạng có thể thay đổi – hãy xem trang chính thức của British Council trước khi đi thi.</p>
 
       <h2>📝 Đề thi thử (có tính giờ)</h2>
-      ${APTIS_TESTS.map((t, ti) => `
+      <p class="hint">Độ khó tăng dần theo số đề. Mới bắt đầu thì làm Đề 1–2; muốn đạt B2 trở lên thì luyện Đề 3–5.</p>
+      ${testGroups().map((g) => `<h3 class="ap-group">${g.name}</h3>${g.tests.map((ti) => APTIS_TESTS[ti]).map((t) => [t, APTIS_TESTS.indexOf(t)]).map(([t, ti]) => `
         <div class="card">
-          <div class="row" style="justify-content:space-between"><b>${esc(t.title)}</b><span class="hint">${esc(t.theme)}</span></div>
+          <div class="row" style="justify-content:space-between"><b>${esc(t.title)} ${t.level ? `<span class="tag">${esc(t.level)}</span>` : ""}</b><span class="hint">${esc(t.theme)}</span></div>
           <div class="ap-comps">${comps.map((c) => {
             const best = st.best[`${t.id}:${c.id}`];
             return `<button class="ap-comp" data-test="${ti}" data-comp="${c.id}">
               <span class="ap-ci">${c.icon}</span><b>${esc(c.name)}</b><span class="hint">${c.time} phút</span>
               <span class="tag ${best !== undefined ? "done" : ""}">${best !== undefined ? `${best}/50 · ${toLevel(best)}` : "Chưa làm"}</span></button>`;
           }).join("")}</div>
-        </div>`).join("")}
+        </div>`).join("")}`).join("")}
 
       <h2>🎯 Luyện từng dạng bài (không tính giờ)</h2>
       <div class="chips"><span class="hint" style="align-self:center">Lấy câu hỏi từ:</span>${APTIS_TESTS.map((t, i) => `<button class="chip ${i === practiceTest ? "active" : ""}" data-ptest="${i}">${esc(t.title)}</button>`).join("")}</div>
@@ -708,7 +855,41 @@ function aptisModule(EE) {
     }));
     $view.querySelectorAll("[data-ptest]").forEach((b) => (b.onclick = () => { practiceTest = Number(b.dataset.ptest); aptisHome(); }));
     $view.querySelectorAll("[data-pcomp]").forEach((b) => (b.onclick = () => start(APTIS_TESTS[practiceTest], b.dataset.pcomp, b.dataset.ppart, true)));
+    $view.querySelectorAll("[data-weak]").forEach((b) => (b.onclick = () => {
+      const [comp, part] = b.dataset.weak.split(":");
+      start(pickTest(b.dataset.weak), comp, part, true);
+    }));
+    on("ap-wrong", reviewWrong);
   }
 
-  return { aptis: aptisHome };
+  // ---------- Dùng cho Lộ trình ----------
+  // Đề phù hợp với từng trình độ của lộ trình
+  const LEVEL_TESTS = { A2: ["t1", "t2"], B1: ["t2", "t3", "t1"], B2: ["t4", "t3", "t5"], C1: ["t5", "t4", "t3"] };
+  // Thứ tự xoay vòng các dạng bài: đổi kỹ năng mỗi ngày
+  const ROTATION = ["gv:grammar", "reading:p1", "listening:p1", "writing:p1", "speaking:p1", "gv:vocab", "reading:p2", "listening:p2", "writing:p2", "speaking:p2",
+    "reading:p3", "listening:p3", "writing:p3", "speaking:p3", "reading:p4", "listening:p4", "writing:p4", "speaking:p4"];
+  const PART_MIN = { "gv:grammar": 10, "gv:vocab": 6, "reading:p1": 4, "reading:p2": 6, "reading:p3": 8, "reading:p4": 10, "listening:p1": 10, "listening:p2": 6, "listening:p3": 5, "listening:p4": 8,
+    "writing:p1": 4, "writing:p2": 5, "writing:p3": 10, "writing:p4": 20, "speaking:p1": 4, "speaking:p2": 5, "speaking:p3": 5, "speaking:p4": 6 };
+
+  // Bài Aptis thứ n trong lộ trình (n đếm từ 0)
+  function planTask(level, n) {
+    const ids = (LEVEL_TESTS[level] || ["t1", "t2"]).filter((id) => APTIS_TESTS.some((t) => t.id === id));
+    const pid = ROTATION[n % ROTATION.length];
+    // đổi đề mỗi ngày; sang vòng mới thì lệch 1 đề để mỗi dạng bài được làm với đề khác
+    const testId = ids[(n + Math.floor(n / ROTATION.length)) % ids.length];
+    const t = APTIS_TESTS.find((x) => x.id === testId);
+    const p = PART_LIST.find((x) => `${x.comp}:${x.part}` === pid);
+    return { pid, testId, min: PART_MIN[pid], title: `Aptis: ${p.name}`, sub: `${COMP[p.comp].icon} ${COMP[p.comp].name} · ${t.title}${t.level ? ` (${t.level})` : ""} · luyện không tính giờ` };
+  }
+  // Mở một bài luyện Aptis từ Lộ trình; onDone(score) được gọi khi nộp bài
+  function startFromPlan({ testId, pid, back, onDone }) {
+    const test = APTIS_TESTS.find((t) => t.id === testId) || APTIS_TESTS[0];
+    const [comp, part] = pid.split(":");
+    ctx = { back, onDone };
+    start(test, comp, part, true);
+  }
+  // Dạng bài yếu nhất (để gợi ý ở trang chủ)
+  const weakest = () => { const w = weakness().filter((x) => x.pct < 70); return w[0] || null; };
+
+  return { views: { aptis: aptisHome }, planTask, startFromPlan, weakest, wrongCount: () => store().wrong.length };
 }

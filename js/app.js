@@ -197,7 +197,7 @@
           ${action("reading", "c3", "📖", "Đọc hiểu", `${byLevel(READING).length} bài đọc`)}
           ${action("listening", "c6", "🎧", "Nghe & chép chính tả", `${byLevel(LISTENING).length} câu`)}
           ${action("speaking", "c5", "🎤", "Luyện nói", `${byLevel(PHRASES).length} mẫu câu giao tiếp`)}
-          ${action("aptis", "c1", "🏅", "Luyện thi Aptis", `${typeof APTIS_TESTS !== "undefined" ? APTIS_TESTS.length : 0} đề thi thử đủ 5 kỹ năng`)}
+          ${action("aptis", "c1", "🏅", "Luyện thi Aptis", aptisHint())}
           ${action("library", "c2", "📚", "Thư viện tài liệu", `${LIBRARY.length} tài liệu`)}
         </div>
 
@@ -390,6 +390,16 @@
 
   function action(hash, color, icon, title, hint) {
     return `<a class="card action" href="#${hash}"><span class="ico ${color}">${icon}</span><div><b>${title}</b><p class="hint">${esc(hint)}</p></div></a>`;
+  }
+
+  // Gợi ý trên thẻ Luyện thi Aptis ở trang chủ: dạng bài yếu nhất / số câu sai cần ôn
+  function aptisHint() {
+    const n = typeof APTIS_TESTS !== "undefined" ? APTIS_TESTS.length : 0;
+    if (!APTIS) return `${n} đề thi thử đủ 5 kỹ năng`;
+    const w = APTIS.weakest(), wrong = APTIS.wrongCount();
+    if (w) return `Nên ôn: ${w.name} (${w.pct}% đúng)${wrong ? ` · ${wrong} câu sai cần ôn` : ""}`;
+    if (wrong) return `${wrong} câu sai đang chờ ôn lại`;
+    return `${n} đề thi thử, từ cơ bản đến nâng cao, đủ 5 kỹ năng`;
   }
 
   function linkKind(url) {
@@ -613,7 +623,8 @@
   };
   const PASS = 0.6;      // điểm tối thiểu để qua bài ngữ pháp / đọc
   const EXAM_PASS = 0.7; // điểm tối thiểu cho bài kiểm tra tuần / thi cuối khóa
-  const TASK_ICON = { words: "🃏", grammar: "📘", reading: "📖", listen: "🎧", speak: "🎤", review: "✅", check: "📝", final: "🏆" };
+  const TASK_ICON = { words: "🃏", grammar: "📘", reading: "📖", listen: "🎧", speak: "🎤", review: "✅", check: "📝", final: "🏆", aptis: "🏅" };
+  let APTIS = null; // module Luyện thi Aptis (gán ở cuối file)
   const WEEKDAYS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 
   const parseKey = (k) => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d); };
@@ -623,8 +634,9 @@
 
   // Chia toàn bộ nội dung của một trình độ thành các ngày học
   const planCache = {};
-  function buildPlan(level, pace) {
-    const cacheKey = `${level}:${pace}`;
+  function buildPlan(level, pace, aptis = false) {
+    aptis = !!(aptis && APTIS);
+    const cacheKey = `${level}:${pace}:${aptis}`;
     if (planCache[cacheKey]) return planCache[cacheKey];
     const N = PACES[pace].days;
     const words = VOCAB.filter((w) => w.level === level);
@@ -644,7 +656,7 @@
 
     const wordDays = N - 1;
     const soFar = [], lessonsSoFar = [];
-    let skill = 0, li = 0, pi = 0;
+    let skill = 0, li = 0, pi = 0, ai = 0;
     for (const d of days) {
       const t = d.tasks, k = `d${d.day}:`;
       if (d.day === N) {
@@ -676,12 +688,17 @@
         const items = [0, 1].map((j) => phrases[(pi + j) % phrases.length]); pi += 2;
         t.push({ key: `${k}speak`, type: "speak", title: "Luyện nói", sub: items.map((p) => p.situation).join(" · "), min: 6, items });
       }
+      // Luyện thi Aptis: mỗi ngày một dạng bài, xoay vòng đủ 5 kỹ năng
+      if (aptis) {
+        const a = APTIS.planTask(level, ai++);
+        t.push({ key: `${k}aptis`, type: "aptis", title: a.title, sub: a.sub, min: a.min, testId: a.testId, pid: a.pid });
+      }
     }
     days.forEach((d) => delete d.main);
     return (planCache[cacheKey] = days);
   }
   const dayMinutes = (tasks) => tasks.reduce((a, t) => a + t.min, 0);
-  const avgMinutes = (level, pace) => { const days = buildPlan(level, pace); return Math.round(days.reduce((a, d) => a + dayMinutes(d.tasks), 0) / days.length); };
+  const avgMinutes = (level, pace, aptis) => { const days = buildPlan(level, pace, aptis); return Math.round(days.reduce((a, d) => a + dayMinutes(d.tasks), 0) / days.length); };
 
   function taskDone(t) {
     if (t.type === "words") return t.words.every((w) => state.cards[w.id]);
@@ -693,7 +710,7 @@
   function planInfo() {
     const p = state.plan;
     if (!p) return null;
-    const days = buildPlan(p.level, p.pace);
+    const days = buildPlan(p.level, p.pace, p.aptis);
     const N = days.length;
     const idx = diffDays(p.start, today()) + 1; // hôm nay là ngày thứ mấy
     const all = days.flatMap((d) => d.tasks);
@@ -757,8 +774,9 @@
   function planSetup(sel = {}) {
     const level = sel.level || (state.placement && state.placement.level) || state.level;
     const pace = sel.pace || "chuan";
+    const aptis = !!APTIS && (sel.aptis !== undefined ? sel.aptis : level !== "A2");
     const c = (arr) => arr.filter((x) => x.level === level).length;
-    const days = buildPlan(level, pace);
+    const days = buildPlan(level, pace, aptis);
     html(`
       <h1>🗺️ Tạo lộ trình học</h1>
       <p class="sub">Chọn trình độ và tốc độ. Mỗi ngày app giao bài cụ thể kèm số phút ước tính. Hôm nào bỏ lỡ, bài đó chuyển thành <b>bài học bù</b> vào hôm sau, để bạn vẫn về đích đúng hạn.</p>
@@ -773,12 +791,25 @@
         <div class="card pace-opt ${k === pace ? "active" : ""}" data-pace="${k}" role="button" tabindex="0">
           <div style="font-size:1.6rem">${v.icon}</div>
           <b>${v.name}</b>
-          <div class="pace-num">~${avgMinutes(level, k)} phút/ngày</div>
+          <div class="pace-num">~${avgMinutes(level, k, aptis)} phút/ngày</div>
           <div class="hint">${v.days} ngày · ${v.desc}</div>
           <div class="hint">Về đích: <b>${fmtDate(addDays(today(), v.days - 1))}</b></div>
         </div>`).join("")}</div>
 
-      <h2>3. Xem trước 3 ngày đầu</h2>
+      ${APTIS ? `
+      <h2>3. Kèm luyện thi Aptis?</h2>
+      <div class="grid-2">
+        <div class="card pace-opt ${aptis ? "active" : ""}" data-aptis="1" role="button" tabindex="0">
+          <div style="font-size:1.6rem">🏅</div><b>Có – mỗi ngày 1 dạng bài Aptis</b>
+          <div class="hint">Thêm ~7 phút/ngày. Xoay vòng đủ 18 dạng bài của 5 kỹ năng, đề hợp trình độ ${level}${level === "A2" ? "" : " (khuyên dùng)"}.</div>
+        </div>
+        <div class="card pace-opt ${!aptis ? "active" : ""}" data-aptis="0" role="button" tabindex="0">
+          <div style="font-size:1.6rem">📘</div><b>Không – chỉ học nền tảng</b>
+          <div class="hint">Từ vựng, ngữ pháp, đọc, nghe, nói. Bạn vẫn có thể vào mục Luyện thi Aptis bất cứ lúc nào.</div>
+        </div>
+      </div>` : ""}
+
+      <h2>${APTIS ? 4 : 3}. Xem trước 3 ngày đầu</h2>
       ${days.slice(0, 3).map((d) => `
         <div class="card">
           <div class="row" style="justify-content:space-between"><b>Ngày ${d.day} · ${fmtDate(addDays(today(), d.day - 1))}</b><span class="tag">~${dayMinutes(d.tasks)} phút</span></div>
@@ -790,10 +821,11 @@
         <p class="hint" style="margin-bottom:0">Giờ nhắc học mỗi ngày: <b>${esc(state.reminder.time)}</b> · <a href="#reminder">đổi giờ / thêm vào lịch</a></p>
       </div>
       <p class="hint">Hoàn thành lộ trình nghĩa là bạn đã học hết nội dung ${level} trong app và vượt qua bài thi cuối khóa. Đây là mục tiêu luyện tập, không thay cho chứng chỉ chính thức.</p>`);
-    $view.querySelectorAll("[data-level]").forEach((b) => (b.onclick = () => planSetup({ level: b.dataset.level, pace })));
-    $view.querySelectorAll("[data-pace]").forEach((b) => (b.onclick = () => planSetup({ level, pace: b.dataset.pace })));
+    $view.querySelectorAll("[data-level]").forEach((b) => (b.onclick = () => planSetup({ level: b.dataset.level, pace, aptis: sel.aptis })));
+    $view.querySelectorAll("[data-pace]").forEach((b) => (b.onclick = () => planSetup({ level, pace: b.dataset.pace, aptis })));
+    $view.querySelectorAll("[data-aptis]").forEach((b) => (b.onclick = () => planSetup({ level, pace, aptis: b.dataset.aptis === "1" })));
     on("startplan", () => {
-      state.plan = { level, pace, start: today(), tasks: {}, shifted: 0 };
+      state.plan = { level, pace, aptis, start: today(), tasks: {}, shifted: 0 };
       state.level = level;
       save();
       document.querySelectorAll(".level-picker button").forEach((b) => b.classList.toggle("active", b.dataset.level === level));
@@ -823,7 +855,7 @@
     html(`
       <div class="card hero">
         <div>
-          <p>🗺️ Lộ trình ${p.level} · ${PACES[p.pace].icon} ${PACES[p.pace].name}</p>
+          <p>🗺️ Lộ trình ${p.level} · ${PACES[p.pace].icon} ${PACES[p.pace].name}${p.aptis ? " · 🏅 kèm Aptis" : ""}</p>
           <h1 style="margin:4px 0">${I.finished ? "Hoàn thành!" : idx > N ? "Đã quá hạn" : `Ngày ${cur}/${N}`}</h1>
           <p>Bắt đầu ${fmtDate(p.start)} · Về đích ${fmtDate(I.end)}${p.shifted ? ` (đã lùi ${p.shifted} ngày)` : ""}</p>
         </div>
@@ -880,7 +912,7 @@
       <details class="card">
         <summary><b>ℹ️ Lộ trình hoạt động thế nào?</b></summary>
         <ul class="notes">
-          <li>Mỗi ngày có từ mới, một bài ngữ pháp hoặc đọc hiểu (hoặc ôn tập), và luyện nghe hoặc nói. Tổng khoảng ${avgMinutes(p.level, p.pace)} phút.</li>
+          <li>Mỗi ngày có từ mới, một bài ngữ pháp hoặc đọc hiểu (hoặc ôn tập), và luyện nghe hoặc nói${p.aptis ? ", cộng một dạng bài thi Aptis (xoay vòng đủ 18 dạng của 5 kỹ năng)" : ""}. Tổng khoảng ${avgMinutes(p.level, p.pace, p.aptis)} phút.</li>
           <li>Bài ngữ pháp và đọc hiểu cần đạt <b>60%</b>; bài kiểm tra tuần và thi cuối khóa cần đạt <b>70%</b>. Chưa đạt thì làm lại.</li>
           <li>Hôm nào chưa xong, bài sẽ nằm trong <b>Bài học bù</b>. Hôm sau học cả bài bù lẫn bài mới để không bị trễ ngày về đích.</li>
           <li>Học xong sớm? Bạn có thể học trước bài ngày mai.</li>
@@ -890,6 +922,7 @@
 
       <div class="row">
         ${I.behind && !I.finished ? `<button class="btn secondary small" id="shift">⏪ Lùi lộ trình</button>` : ""}
+        ${APTIS && !I.finished ? `<button class="btn secondary small" id="toggleaptis">${p.aptis ? "Bỏ luyện thi Aptis" : "🏅 Thêm luyện thi Aptis mỗi ngày"}</button>` : ""}
         <button class="btn secondary small" id="newplan">🔄 Đổi lộ trình</button>
       </div>`);
 
@@ -906,7 +939,7 @@
       state.planHistory.push({ level: p.level, pace: p.pace, start: p.start, finished: today() });
       state.plan = null;
       save();
-      planSetup({ level: next, pace: p.pace });
+      planSetup({ level: next, pace: p.pace, aptis: !!p.aptis });
     });
     on("shift", () => {
       const first = days.find((d) => d.day < idx && d.tasks.some((t) => !taskDone(t))).day;
@@ -918,11 +951,23 @@
       save();
       planView();
     });
+    on("toggleaptis", () => {
+      if (p.aptis) {
+        if (!confirm("Bỏ bài luyện thi Aptis khỏi lộ trình? Điểm và thống kê Aptis của bạn vẫn được giữ.")) return;
+        p.aptis = false;
+      } else {
+        p.aptis = true;
+        // Bài Aptis của những ngày đã qua không tính là nợ
+        buildPlan(p.level, p.pace, true).filter((d) => d.day < idx).forEach((d) => d.tasks.forEach((t) => { if (t.type === "aptis" && !p.tasks[t.key]) p.tasks[t.key] = "skip"; }));
+      }
+      save();
+      planView();
+    });
     on("newplan", () => {
       if (!confirm("Hủy lộ trình hiện tại để tạo lộ trình mới?\n\nTừ vựng và bài học đã làm vẫn được giữ lại.")) return;
       state.plan = null;
       save();
-      planSetup({ level: p.level, pace: p.pace });
+      planSetup({ level: p.level, pace: p.pace, aptis: !!p.aptis });
     });
   }
 
@@ -964,6 +1009,9 @@
       }
       case "grammar": return grammarLesson(t.ref, back);
       case "reading": return readingLesson(t.ref, back);
+      case "aptis":
+        if (!APTIS) return planView();
+        return APTIS.startFromPlan({ testId: t.testId, pid: t.pid, back, onDone: mark });
       case "listen": return runListening(t.items, { title: `🎧 ${t.title}`, back, onFinish: mark });
       case "speak": return speakingList(t.items, { title: `🎤 ${t.title}`, back, onDone: () => { mark(); taskComplete(t); } });
       case "review": return runQuiz({
@@ -1064,11 +1112,11 @@
     const [hh, mm] = (state.reminder.time || "21:00").split(":");
     const d = new Date();
     const start = `${dateKey(d).replace(/-/g, "")}T${hh}${mm}00`;
-    const endDate = new Date(d.getFullYear(), d.getMonth(), d.getDate(), Number(hh), Number(mm) + (state.plan ? avgMinutes(state.plan.level, state.plan.pace) : 15));
+    const endDate = new Date(d.getFullYear(), d.getMonth(), d.getDate(), Number(hh), Number(mm) + (state.plan ? avgMinutes(state.plan.level, state.plan.pace, state.plan.aptis) : 15));
     const end = `${dateKey(endDate).replace(/-/g, "")}T${String(endDate.getHours()).padStart(2, "0")}${String(endDate.getMinutes()).padStart(2, "0")}00`;
     const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
     const url = location.href.split("#")[0];
-    const mins = state.plan ? avgMinutes(state.plan.level, state.plan.pace) : 15;
+    const mins = state.plan ? avgMinutes(state.plan.level, state.plan.pace, state.plan.aptis) : 15;
     // Giờ "floating" (không kèm múi giờ) = theo giờ địa phương của thiết bị
     const ics = [
       "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//EnglishEasy//Reminder//VI", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
@@ -1462,8 +1510,10 @@
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePop(); });
 
   // ---------- Luyện thi Aptis (js/aptis.js) ----------
-  if (typeof aptisModule === "function")
-    Object.assign(views, aptisModule({ html, esc, enHTML, viHTML, on, shuffle, addXP, save, state: () => state }));
+  if (typeof aptisModule === "function") {
+    APTIS = aptisModule({ html, esc, enHTML, viHTML, on, shuffle, addXP, save, state: () => state });
+    Object.assign(views, APTIS.views);
+  }
 
   // ---------- Điều hướng ----------
   function route() {

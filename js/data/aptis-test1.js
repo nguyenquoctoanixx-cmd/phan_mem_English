@@ -4,6 +4,7 @@ const APTIS_TESTS = [];
 APTIS_TESTS.push({
   id: "t1",
   title: "Đề số 1",
+  level: "Trọng tâm A2–B1",
   theme: "Cuộc sống hằng ngày · Ăn uống · Công việc từ xa",
 
   // [câu hỏi, [3 lựa chọn], vị trí đáp án đúng, giải thích]

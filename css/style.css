@@ -546,3 +546,18 @@ audio { width: 100%; margin: 6px 0; }
   .ap-plabel { width: 100%; }
   .ap-top { top: 0; }
 }
+
+/* ---------- Aptis: nhóm đề, thống kê điểm yếu ---------- */
+.ap-group { margin: 18px 0 8px; font-size: 1.02rem; color: var(--muted); font-weight: 600; }
+.ap-bar { display: grid; grid-template-columns: minmax(150px, 220px) 1fr 44px; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px dashed var(--border); }
+.ap-bar:last-of-type { border-bottom: 0; }
+.ap-bar b { text-align: right; }
+.ap-barbox { height: 10px; border-radius: 99px; background: var(--primary-soft); overflow: hidden; }
+.ap-barbox > div { height: 100%; border-radius: 99px; }
+.ap-barbox .good { background: var(--good); }
+.ap-barbox .mid { background: var(--warn); }
+.ap-barbox .bad { background: var(--bad); }
+@media (max-width: 560px) {
+  .ap-bar { grid-template-columns: 1fr 44px; }
+  .ap-bar .ap-barbox { grid-column: 1 / -1; grid-row: 2; }
+}

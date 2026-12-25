@@ -1,0 +1,251 @@
+// Đề nâng cao (độ khó B2–C2) theo định dạng 5 phần của Aptis – nội dung do EnglishEasy tự soạn.
+// Dùng để luyện ở mức Aptis Advanced; định dạng chính thức của Aptis Advanced có thể khác – xem trang British Council.
+APTIS_TESTS.push({
+  id: "t5",
+  title: "Đề số 5 – Nâng cao",
+  level: "Nâng cao B2–C2",
+  theme: "Kinh tế · Tâm lý học · Ngôn ngữ · Công nghệ & xã hội",
+
+  grammar: [
+    ["Were the proposal ___, the company would face severe penalties.", ["rejected", "to be rejected", "rejecting"], 1, "Đảo ngữ điều kiện với 'were to': Were + S + to V = If S were to V."],
+    ["Not until the results were published ___ the extent of the problem.", ["did we realise", "we realised", "we did realise"], 0, "Not until + mệnh đề, rồi đảo ngữ ở mệnh đề chính."],
+    ["She is believed ___ the country last week.", ["to leave", "leaving", "to have left"], 2, "Bị động tường thuật về hành động đã xảy ra: be believed to have + V3."],
+    ["On no account ___ to leave the building during the drill.", ["visitors are", "are visitors", "visitors"], 1, "On no account + đảo ngữ (trợ động từ + S)."],
+    ["The decision, ___ I strongly disagree, has already been made.", ["which", "with which", "that"], 1, "disagree with sth → giới từ đứng trước 'which'."],
+    ["Little did they realise how ___ the situation would become.", ["seriously", "seriousness", "serious"], 2, "become + tính từ (serious)."],
+    ["It is essential that every applicant ___ the form in person.", ["submits", "submit", "submitted"], 1, "Thức giả định: It is essential that + S + V nguyên mẫu."],
+    ["___ the circumstances, I think you made the right choice.", ["Giving", "Given", "To give"], 1, "Given + danh từ = xét đến..."],
+    ["Such was his determination ___ he refused to give up.", ["which", "as", "that"], 2, "Such + be + N + that... (đảo ngữ nhấn mạnh)."],
+    ["The project would have succeeded ___ more funding.", ["given", "giving", "had given"], 0, "given = if it had been given (điều kiện rút gọn)."],
+    ["I'd sooner have walked than ___ that taxi.", ["take", "taken", "taking"], 1, "Cấu trúc song song: have walked... than (have) taken."],
+    ["Should you require further assistance, ___ hesitate to contact us.", ["not", "no", "don't"], 2, "Should you... = If you should... ; mệnh đề chính là câu mệnh lệnh: don't hesitate."],
+    ["Barely ___ the door when the alarm went off.", ["she had opened", "had she opened", "did she opened"], 1, "Barely/Hardly + had + S + V3 + when..."],
+    ["He acted as though nothing ___.", ["happened", "has happened", "had happened"], 2, "as though + quá khứ hoàn thành: như thể điều gì chưa từng xảy ra (trước thời điểm quá khứ)."],
+    ["There is no point ___ about the past.", ["to worry", "in worrying", "for worrying"], 1, "There is no point (in) + V-ing."],
+    ["The findings, ___ were surprising, were widely reported.", ["most of them", "most of which", "which most"], 1, "Đại từ chỉ lượng + of which trong mệnh đề quan hệ."],
+    ["Come what ___, I'll support you.", ["might", "will", "may"], 2, "Thành ngữ cố định: Come what may = dù có chuyện gì xảy ra."],
+    ["Try ___ he might, he couldn't open the jar.", ["though", "as", "so"], 1, "Try as he might = Dù cố gắng đến đâu."],
+    ["Only by working together ___ this problem.", ["we can solve", "can we solve", "we solve"], 1, "Only by + V-ing → đảo ngữ ở mệnh đề chính."],
+    ["Had it not been for the rain, the match ___.", ["would go ahead", "had gone ahead", "would have gone ahead"], 2, "Đảo ngữ điều kiện loại 3: Had it not been for..., would have + V3."],
+    ["It's not so much the cost ___ the time that concerns me.", ["than", "as", "but"], 1, "not so much A as B: không hẳn là A mà là B."],
+    ["So severe ___ the damage that the bridge had to be closed.", ["were", "had", "was"], 2, "So + adj + be + S (the damage – số ít) + that..."],
+    ["The more widely a rumour spreads, ___ to correct.", ["the harder it becomes", "harder it becomes", "the hardest it becomes"], 0, "The + so sánh hơn..., the + so sánh hơn..."],
+    ["She denied ever ___ the documents.", ["to have seen", "having seen", "have seen"], 1, "deny + V-ing / having V3."],
+    ["Far from ___ the problem, the new rules made it worse.", ["solve", "solved", "solving"], 2, "Far from + V-ing: không những không... mà còn..."],
+  ],
+
+  vocab: [
+    { kind: "synonym", instr: "Choose the word that is most similar in meaning to the word on the left.",
+      pairs: [["ubiquitous", "widespread"], ["scrutinise", "examine"], ["tenacious", "determined"], ["benevolent", "kind"], ["detrimental", "harmful"]],
+      extra: ["rare", "ignore", "hesitant", "cruel", "beneficial"] },
+    { kind: "definition", instr: "Choose the word that matches the definition.",
+      pairs: [["a statement that seems contradictory but may be true", "paradox"], ["to make a bad situation worse", "exacerbate"], ["a person who is new to an activity", "novice"], ["careful not to upset or offend people", "tactful"], ["lasting for only a very short time", "ephemeral"]],
+      extra: ["cliché", "mitigate", "veteran", "blunt", "perpetual"] },
+    { kind: "sentence", instr: "Choose the word that best completes each sentence.",
+      pairs: [["The government has pledged to ___ extreme poverty within a decade.", "eradicate"], ["Her argument doesn't ___ water – the figures don't support it.", "hold"], ["The negotiations reached a(n) ___ and were suspended.", "impasse"], ["He made a ___ attempt to apologise, which nobody believed.", "half-hearted"], ["The two reports ___ sharply on several key points, so it is hard to know which is correct.", "diverge"]],
+      extra: ["endorse", "carry", "consensus", "wholehearted", "converge"] },
+    { kind: "collocation", instr: "Choose the word that is most often used with the word on the left.",
+      pairs: [["bitterly", "disappointed"], ["highly", "unlikely"], ["deeply", "rooted"], ["utterly", "ridiculous"], ["fully", "aware"]],
+      extra: ["hungry", "tall", "pink", "early", "wooden"] },
+    { kind: "synonym", instr: "Choose the word that is most similar in meaning to the word on the left.",
+      pairs: [["obfuscate", "obscure"], ["laconic", "concise"], ["recalcitrant", "stubborn"], ["sanguine", "optimistic"], ["esoteric", "specialised"]],
+      extra: ["clarify", "verbose", "compliant", "gloomy", "mainstream"] },
+  ],
+
+  reading: {
+    p1: {
+      title: "A formal email",
+      text: "Dear Dr Hall,\nThank you for your {0} reply. I am writing to {1} that I will be able to attend the conference in May. However, due to a scheduling {2}, I will only be able to stay for the first two days. I would be grateful if you could {3} this in the programme. Please do not hesitate to contact me should you require any further {4}.\nYours sincerely,\nNguyen Hoang Nam",
+      gaps: [[["prompt", "prompted", "prompting"], 0], [["confirm", "conform", "confide"], 0], [["conflict", "contrast", "contact"], 0], [["accommodate", "accumulate", "accompany"], 0], [["clarification", "classification", "qualification"], 0]],
+    },
+    p2: [
+      { title: "The decline of a language", sentences: [
+        "Linguists estimate that around half of the world's 7,000 languages may disappear by the end of this century.",
+        "Most of these are spoken by small communities, often in remote areas.",
+        "When children in such communities attend schools that teach in a national language, they gradually stop using their parents' language.",
+        "Once a generation stops passing a language on, its decline becomes very difficult to reverse.",
+        "Nevertheless, some revival projects have achieved remarkable results.",
+        "Welsh and Hebrew, for instance, have both gained new speakers through determined education policies.",
+      ] },
+      { title: "The placebo effect", sentences: [
+        "The placebo effect is one of medicine's most intriguing puzzles.",
+        "It occurs when patients improve after receiving a treatment with no active ingredients.",
+        "For decades, doctors assumed this was simply because patients believed they would get better.",
+        "More recent research, however, suggests that the brain itself releases natural painkillers in response to such expectations.",
+        "Even more surprisingly, placebos can sometimes work when patients are told openly that the pill is fake.",
+        "This finding has raised difficult questions about how such treatments could be used ethically.",
+      ] },
+    ],
+    p3: {
+      topic: "Four experts give their opinions on whether economic growth should remain the main goal of governments.",
+      people: [
+        ["Dr Patel (economist)", "Growth remains indispensable. It is growth that funds hospitals, pensions and the transition to clean energy. Those who argue for 'degrowth' rarely explain how poorer countries would lift their populations out of poverty without it. The challenge is not to abandon growth but to decouple it from emissions."],
+        ["Prof. Lindqvist (environmental scientist)", "We have been promised for thirty years that green technology would allow endless growth without environmental damage. The data simply do not support that optimism at the speed required. Wealthy nations, at least, need to start measuring success by wellbeing rather than by output."],
+        ["Ms Okafor (policy adviser)", "GDP is a crude measure – it even rises after a natural disaster because of the rebuilding work. Several governments now publish 'wellbeing budgets' alongside the traditional figures. I would like to see that approach adopted widely, although I would not scrap GDP altogether."],
+        ["Mr Brooks (business owner)", "Frankly, the debate feels rather academic from where I sit. Small businesses need stability and predictable regulation far more than grand theories. Whatever the goal, governments that keep changing the rules make it harder for us to invest and hire."],
+      ],
+      qs: [
+        ["Who doubts that technology will reduce environmental harm fast enough?", 1],
+        ["Who feels the discussion is detached from practical concerns?", 3],
+        ["Who points out a flaw in a common economic measure?", 2],
+        ["Who argues that growth is vital for developing countries?", 0],
+        ["Who suggests using new and existing measures together?", 2],
+        ["Who thinks richer countries should change their priorities?", 1],
+        ["Who stresses the importance of consistent rules?", 3],
+      ],
+    },
+    p4: {
+      title: "The attention economy",
+      paras: [
+        "As early as 1971, the economist Herbert Simon observed that 'a wealth of information creates a poverty of attention'. At the time, his remark concerned office memos and newspapers. Half a century later, it reads like a prophecy: the information available to an ordinary smartphone user dwarfs anything Simon could have imagined, while the hours in a day have not changed.",
+        "Many of the digital services people use most are free at the point of use. They are funded instead by advertising, and advertisers pay for one thing above all: the time and focus of potential customers. In this model, critics argue, users are not really the customers at all; their attention is the product being sold.",
+        "To maximise that attention, designers have borrowed techniques from gambling. Infinite scrolling removes natural stopping points; notifications arrive unpredictably, much like the rewards of a slot machine; videos play automatically one after another. None of these features is sinister in isolation, but together they make it remarkably easy to spend far longer online than intended.",
+        "Whether all this is actually harmful remains fiercely debated. Some studies link heavy social media use to anxiety and poor sleep, particularly among teenagers. Others, using larger data sets, find associations so small that they are comparable to the effect of eating potatoes. Moreover, it is difficult to establish whether heavy use causes unhappiness or whether unhappy people simply spend more time online.",
+        "Despite the uncertainty, legislators in several countries have started to act. Some have introduced rules that require platforms to switch off certain features, such as autoplay, by default for children, or that impose a legal 'duty of care' towards young users. Technology companies have generally opposed such measures, warning that they could stifle innovation.",
+        "Alongside regulation, a growing movement encourages individuals to take back control. Its advocates recommend deleting unnecessary apps, turning screens to black and white, or scheduling regular days offline. Critics, however, point out that placing the burden on individuals lets companies off the hook, rather like advising people to hold their breath instead of reducing air pollution.",
+        "Some thinkers argue that the real solution lies in alternative business models altogether. Subscription services, publicly funded platforms and user-owned cooperatives would not depend on capturing as much attention as possible. Each, though, raises its own difficult question: if users do not pay with their attention, who exactly will pay instead?",
+      ],
+      headings: [
+        "An early warning",
+        "Why free services are not really free",
+        "Borrowing tricks from the casino",
+        "A contested body of evidence",
+        "Lawmakers begin to intervene",
+        "Is personal discipline the answer?",
+        "Imagining a different system",
+      ],
+      extra: "How advertising revenue has collapsed",
+    },
+  },
+
+  listening: {
+    p1: [
+      { lines: [["W", "I was going to drive to the airport, but with the roadworks on the motorway, I've decided to take the train, even though it means changing at Reading."]],
+        q: "How will the woman travel to the airport?", options: ["by car", "by train", "by coach"], answer: 1, why: "Định lái xe nhưng vì đường đang sửa nên đi tàu." },
+      { lines: [["M", "The quarterly figures look better than expected. Sales are up eight per cent, although profits only rose by three per cent because of higher costs."]],
+        q: "By how much did profits increase?", options: ["8%", "3%", "11%"], answer: 1, why: "Doanh số tăng 8%, lợi nhuận chỉ tăng 3%." },
+      { lines: [["W", "Would you mind terribly if we postponed our call until Thursday? Something's come up with a client."], ["M", "Not at all – Thursday actually suits me better anyway."]],
+        q: "How does the man feel about the change?", options: ["He is annoyed.", "He is pleased with it.", "He wants to cancel the call."], answer: 1, why: "'Thursday actually suits me better' – anh ấy thấy tiện hơn." },
+      { lines: [["N", "Applicants should note that the deadline has been extended from the fifteenth to the twenty-second of March. Late submissions will not be considered under any circumstances."]],
+        q: "What is the new deadline?", options: ["15 March", "22 March", "25 March"], answer: 1, why: "'extended from the fifteenth to the twenty-second'." },
+      { lines: [["M", "Have you read the new novel by Jane Holt?"], ["W", "I've started it twice, actually. The writing is beautiful, but the plot moves so slowly that I keep losing interest."]],
+        q: "What is the woman's opinion of the novel?", options: ["It is badly written.", "It is too slow.", "She finished it quickly."], answer: 1, why: "'the plot moves so slowly that I keep losing interest'." },
+      { lines: [["W", "I'm afraid the position has been filled internally. However, we were impressed by your application, and we'll keep your details on file for future vacancies."]],
+        q: "What is the purpose of the message?", options: ["to offer a job", "to reject the applicant politely", "to ask for more documents"], answer: 1, why: "'the position has been filled' – từ chối một cách lịch sự." },
+      { lines: [["M", "You're presenting at the conference, aren't you?"], ["W", "I was supposed to, but my colleague is going instead – I'll be on maternity leave by then."]],
+        q: "Why isn't the woman presenting?", options: ["She is ill.", "She will be on leave.", "Her colleague is more experienced."], answer: 1, why: "'I'll be on maternity leave by then'." },
+      { lines: [["N", "Visitors are reminded that, while photography is permitted throughout the gardens, drones may only be flown with prior written permission from the management."]],
+        q: "What is restricted?", options: ["taking photographs", "flying drones", "entering the gardens"], answer: 1, why: "Chụp ảnh được phép; drone cần xin phép trước." },
+      { lines: [["W", "How did the negotiations go?"], ["M", "Well, we didn't get everything we wanted, but considering where we started, I'd call it a reasonable compromise."]],
+        q: "How does the man describe the outcome?", options: ["a complete success", "an acceptable compromise", "a total failure"], answer: 1, why: "'I'd call it a reasonable compromise'." },
+      { lines: [["M", "I'd recommend the evening course rather than the weekend one. It's spread over ten weeks, so there's more time to absorb the material, and it's actually slightly cheaper."]],
+        q: "Why does the man recommend the evening course?", options: ["It is shorter.", "It gives more time to learn and costs less.", "It has a better teacher."], answer: 1, why: "'more time to absorb the material... slightly cheaper'." },
+    ],
+    p2: {
+      topic: "Four people describe a decision that changed their career. Choose the decision each person made.",
+      speakers: [
+        "I was a well-paid corporate lawyer, but I felt my work didn't really matter to anyone. When a charity offered me a role defending refugees, the salary was less than half of what I was earning, and I hesitated for months. I've never regretted accepting it.",
+        "When the factory I'd worked in for thirty years closed, I was fifty-two and frankly terrified. I enrolled in a government programme to become a solar panel technician. It was humbling being the oldest in the class, but I'm busier now than ever.",
+        "My boss offered me the chance to run the whole department. On paper it was the obvious next step, but it would have meant giving up the design work I love and spending my days in meetings. I said no, and I'm glad I did.",
+        "At thirty-eight, I applied to study medicine. Everyone thought I was mad – I had two children and a mortgage. Six years later I'm a junior doctor, exhausted but genuinely fulfilled.",
+      ],
+      options: ["accepted lower pay for more meaningful work", "turned down a promotion", "retrained after losing their job", "moved abroad to gain experience", "started a business with a relative", "returned to education later in life"],
+      answers: [0, 2, 1, 5],
+    },
+    p3: {
+      topic: "Listen to a man and a woman discussing whether museums should return objects to their countries of origin. Who expresses each opinion: the man, the woman, or both?",
+      lines: [
+        ["W", "I think museums should return objects that were taken during colonial times. It's a question of basic justice."],
+        ["M", "In many cases, I'd agree. Some of these objects have huge religious and cultural significance for the communities they came from."],
+        ["W", "Exactly. And keeping them in European capitals means most people from those countries will never see them."],
+        ["M", "That may be so, but there are practical concerns. Some institutions in the countries of origin may not yet have the facilities to preserve very fragile objects."],
+        ["W", "Honestly, I find that argument rather patronising. Many of those countries have excellent museums, and they can build more if the objects are returned."],
+        ["M", "Perhaps. I still think long-term loans could be a sensible first step, though."],
+      ],
+      qs: [
+        ["Some objects have spiritual importance for their original communities.", "B"],
+        ["Concerns about conservation facilities are condescending.", "W"],
+        ["Lending objects could be a good starting point.", "M"],
+        ["Returning objects is a matter of fairness.", "B"],
+      ],
+    },
+    p4: [
+      { intro: "Listen to a historian discussing a common misconception.",
+        lines: [["M", "It's often claimed that people in the Middle Ages believed the Earth was flat, and that Columbus had to convince sceptics otherwise. This is a myth – and a surprisingly recent one. Educated Europeans had known the Earth was round since ancient Greek times. The real dispute about Columbus's voyage was over the Earth's size: his critics argued, quite correctly, that the distance to Asia was far greater than he claimed. Columbus was saved only by the existence of a continent nobody in Europe knew about. The flat-Earth story itself seems to have been popularised in the nineteenth century, partly by writers who wanted to portray the medieval period as an age of ignorance."]],
+        qs: [
+          ["According to the speaker, what did Columbus's critics object to?", ["his belief that the Earth was round", "his estimate of the distance to Asia", "his plan to look for America"], 1],
+          ["Why does the speaker think the myth spread?", ["Columbus promoted it.", "Later writers wanted to show the Middle Ages negatively.", "Medieval scholars taught it."], 1],
+        ] },
+      { intro: "Listen to a psychologist talking about decision-making.",
+        lines: [["W", "We like to believe that more choice always makes us happier. Yet in one well-known experiment, shoppers offered twenty-four varieties of jam were far less likely to buy any at all than those offered just six. Later research has shown that the effect is not universal – it depends on how familiar people are with the product and how the options are presented. But the broader lesson holds: when choices are overwhelming, many people postpone decisions altogether, or make them and then regret them. Organisations that simplify options – for example, by setting a sensible default for pension savings – often see much better outcomes, without restricting anyone's freedom."]],
+        qs: [
+          ["What does the speaker say about later research on the jam study?", ["It confirmed the effect in every situation.", "It showed the effect depends on circumstances.", "It proved the original study was false."], 1],
+          ["What does the speaker suggest organisations should do?", ["limit people's freedom of choice", "offer sensible default options", "provide as many options as possible"], 1],
+        ] },
+    ],
+  },
+
+  writing: {
+    context: "You are joining an environmental volunteers' group. Fill in the forms and answer the group members.",
+    p1: {
+      intro: "You want to join the group. Answer the questions using 1–5 words.",
+      qs: ["What is your job?", "How do you get to work?", "What do you recycle at home?", "When are you free to volunteer?", "What is your favourite outdoor place?"],
+      sample: ["I'm a software engineer.", "By electric scooter.", "Paper, plastic and glass.", "Sunday mornings.", "Cat Tien National Park."],
+    },
+    p2: {
+      prompt: "You are a new member of the group. Fill in the form. Write in sentences. Use 20–30 words. Please tell us which environmental issue concerns you most and why.",
+      sample: "Plastic pollution worries me most. Every time I visit the beach, I see bottles and bags everywhere, and I know they seriously harm fish, birds and other sea life.",
+    },
+    p3: {
+      intro: "You are talking to other members of the group in a chat room. Answer their questions. Use 30–40 words for each answer.",
+      qs: [
+        ["Ha", "What small change could people make to reduce waste?", "One simple change is to carry a reusable bottle and coffee cup. If everyone in our city did this, we would avoid millions of plastic cups every year. It costs almost nothing and quickly becomes a habit."],
+        ["Daniel", "Do you think individuals or governments can do more to fight climate change?", "Both matter, but I believe governments can do more. Individuals can recycle and travel less, yet only governments can invest in renewable energy, improve public transport and make polluting companies pay. Our choices work best within good policies."],
+        ["Priya", "Should flying be made more expensive to protect the environment?", "To some extent, yes. A tax on frequent flyers seems fair, because a small number of people take most flights. However, the money should fund cheaper trains, otherwise ordinary families will simply lose the chance to travel."],
+      ],
+    },
+    p4: {
+      email: "Dear volunteers,\nThe city council has decided to build a car park on part of Green Hill Park, the site of our monthly tree-planting events. Our activities there will end in June. We will try to find a new location.\nThe Group Coordinator",
+      informal: {
+        task: "Write an email to your friend, who is also a member of the group. Write about your feelings and what you could do. Write about 50 words.",
+        sample: "Hi Quan,\nCan you believe the council wants to turn Green Hill Park into a car park? All those trees we planted! I'm furious. I think we should start an online petition and ask local newspapers to cover the story. Are you free on Saturday to help me plan it?\nBest,\nThu",
+      },
+      formal: {
+        task: "Write an email to the city council. Explain your concerns and suggest what the council should do. Write 120–150 words.",
+        sample: "Dear Sir or Madam,\nI am writing as a member of the Green Hill Volunteers to express my deep concern about the plan to build a car park in Green Hill Park.\nOver the past five years, our group has planted more than two thousand trees there. The park is one of the few green spaces in the district, and it is used daily by families, elderly residents and schoolchildren. Replacing part of it with a car park would increase traffic and air pollution, and it would undo years of community effort.\nI would therefore urge the council to reconsider. Instead, it could convert an existing building into a multi-storey car park or improve bus services to the area.\nI would welcome the opportunity to discuss this matter further.\nYours faithfully,\nLe Minh Thu",
+      },
+    },
+  },
+
+  speaking: {
+    p1: [
+      ["What do you find most challenging about learning English?", "For me, the most challenging part is speaking naturally. I can understand quite a lot when I read or listen, but when I have to speak, I tend to translate from Vietnamese in my head, so I sound slow and a bit unnatural."],
+      ["Describe a typical weekend for you.", "A typical weekend for me starts with a long breakfast with my family on Saturday. Then I usually do some sport, often tennis. In the evening I meet friends. Sundays are quieter: I read, plan the week and sometimes visit my grandparents."],
+      ["What kind of news are you most interested in?", "I'm most interested in news about technology and science, because things change so quickly in those areas. I also follow international news, especially about the environment. I'm less interested in celebrity gossip, which I find rather pointless."],
+    ],
+    p2: {
+      pic: { emoji: "👵📱👨‍🏫", desc: "Một nhóm người lớn tuổi đang học cách dùng điện thoại thông minh trong một lớp học, một người hướng dẫn trẻ tuổi đang giúp họ." },
+      qs: [
+        ["Describe this picture.", "This picture shows a group of elderly people attending what seems to be a class on how to use smartphones. A young instructor is leaning over to help one of the women, who looks rather puzzled but determined. The others are concentrating on their screens. The atmosphere seems friendly and patient, and I imagine they're learning to send messages or make video calls to their families."],
+        ["Tell me about a time you taught someone a new skill.", "Last year I taught my father how to order food and pay bills using his phone. At first he was very nervous about making mistakes, so I wrote down each step on paper. After a few weeks he became quite confident, and now he even teaches his friends."],
+        ["Why do some older people find it difficult to adapt to new technology?", "I think there are several reasons. Many older people didn't grow up with computers, so the logic of apps isn't intuitive for them. They may also have poorer eyesight, which makes small screens hard to use. Perhaps most importantly, they're often afraid of making mistakes or being scammed online."],
+      ],
+    },
+    p3: {
+      pics: [
+        { emoji: "🏙️🏢✨", desc: "Ảnh 1: Một khu đô thị hiện đại với những tòa nhà chọc trời bằng kính." },
+        { emoji: "🏘️🏮🌳", desc: "Ảnh 2: Một khu phố cổ với những ngôi nhà thấp, mái ngói, đường nhỏ rợp bóng cây." },
+      ],
+      qs: [
+        ["Tell me what you see in the two pictures. What are the similarities and differences?", "Both pictures show urban areas, but they could hardly be more different. The first shows a modern business district dominated by glass skyscrapers, which suggests wealth and rapid development. The second shows a historic neighbourhood with low, tiled houses and narrow tree-lined streets. While the first looks dynamic but rather impersonal, the second appears charming and human in scale, though probably less convenient."],
+        ["Which kind of area would you prefer to live in?", "Personally, I'd choose the historic neighbourhood. I value a sense of community and character, and I think living somewhere with history makes daily life richer. That said, I'd want good transport links to the modern centre, because that's where most of the jobs and services are."],
+        ["Should cities protect historic buildings even if it limits development?", "I believe they should, at least for buildings of real cultural value. Once an old building is demolished, it can never be replaced, and it often carries a city's identity. However, protection shouldn't freeze a city in time. The best approach is to restore old buildings for new uses, while allowing taller development in carefully chosen areas."],
+      ],
+    },
+    p4: {
+      pic: { emoji: "🤖🏭👷", desc: "Robot đang lắp ráp sản phẩm trong một nhà máy; một công nhân đứng giám sát bên màn hình điều khiển." },
+      qs: ["Tell me about a time technology made your work or studies easier.", "How do you feel about robots and AI replacing human workers?", "What responsibilities do companies have when they introduce automation?"],
+      sample: "When I was writing my graduation thesis, a reference manager app made my life far easier. Previously I'd spent hours formatting citations by hand, and I constantly lost track of sources. The app organised everything automatically, which meant I could focus on the actual research rather than on tedious administrative work.\nMy feelings about automation are genuinely mixed. On the one hand, robots can take over dangerous, repetitive jobs, and in the long run technology has historically created more jobs than it destroyed. On the other hand, the transition can be brutal for individual workers, particularly older people whose skills suddenly become obsolete. It's little comfort to know that new jobs exist if you aren't qualified for them.\nThat's why I believe companies have a clear responsibility. If they benefit from higher productivity, they should invest part of those savings in retraining their employees, give workers plenty of notice, and cooperate with governments and unions. Automation should be something done with workers, not something done to them.",
+    },
+  },
+});
