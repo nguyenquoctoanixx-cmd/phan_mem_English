@@ -197,7 +197,8 @@
           ${action("reading", "c3", "📖", "Đọc hiểu", `${byLevel(READING).length} bài đọc`)}
           ${action("listening", "c6", "🎧", "Nghe & chép chính tả", `${byLevel(LISTENING).length} câu`)}
           ${action("speaking", "c5", "🎤", "Luyện nói", `${byLevel(PHRASES).length} mẫu câu giao tiếp`)}
-          ${action("library", "c2", "📚", "Thư viện tài liệu", `${LIBRARY.length} tài liệu IELTS`)}
+          ${action("aptis", "c1", "🏅", "Luyện thi Aptis", `${typeof APTIS_TESTS !== "undefined" ? APTIS_TESTS.length : 0} đề thi thử đủ 5 kỹ năng`)}
+          ${action("library", "c2", "📚", "Thư viện tài liệu", `${LIBRARY.length} tài liệu`)}
         </div>
 
         <h2>Nhắc học</h2>
@@ -1459,6 +1460,10 @@
     closePop();
   });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePop(); });
+
+  // ---------- Luyện thi Aptis (js/aptis.js) ----------
+  if (typeof aptisModule === "function")
+    Object.assign(views, aptisModule({ html, esc, enHTML, viHTML, on, shuffle, addXP, save, state: () => state }));
 
   // ---------- Điều hướng ----------
   function route() {

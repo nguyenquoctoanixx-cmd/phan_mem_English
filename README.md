@@ -18,6 +18,7 @@ Chạy hoàn toàn trên trình duyệt: không cần cài đặt, không cần 
 | 📖 **Đọc hiểu** | 12 bài đọc (3 bài/trình độ); chạm vào từ bất kỳ để xem nghĩa và nghe cách đọc. |
 | 🎧 **Nghe** | 32 câu chép chính tả, có chế độ đọc chậm, tô màu từ đúng/sai. |
 | 🎤 **Nói** | 24 mẫu câu giao tiếp; đọc lại và được chấm độ chính xác (Chrome/Edge). |
+| 🏅 **Luyện thi Aptis** | 2 đề thi thử theo định dạng Aptis General, đủ 5 phần: Ngữ pháp & Từ vựng (50 câu), Đọc (4 phần: điền từ, sắp xếp câu, nối ý kiến, chọn tiêu đề), Nghe (4 phần, giọng nam/nữ, nghe tối đa 2 lần), Viết (4 phần, đếm từ, kiểm tra bố cục/văn phong, bài mẫu, tự chấm), Nói (4 phần, đếm giờ, ghi âm, câu trả lời mẫu). Thi có tính giờ hoặc luyện từng dạng bài; điểm 0–50 và trình độ ước tính. Đề do ứng dụng tự soạn. |
 | 📚 **Thư viện** | Tài liệu IELTS đã sưu tầm (từ vựng, listening, đề thi thật, writing), tìm kiếm và đánh dấu đã học. |
 | ⏰ **Nhắc học** | Tải lời nhắc hằng ngày (mặc định 21:00) vào lịch điện thoại, hoặc bật thông báo trình duyệt. |
 | 🔥 **Động lực** | Mục tiêu 50 XP/ngày, chuỗi ngày học liên tiếp, từ của ngày. |
@@ -50,6 +51,7 @@ Mọi bài học nằm trong thư mục [`js/data/`](js/data):
 | `reading.js` | Bài đọc và câu hỏi |
 | `practice.js` | Câu nghe, mẫu câu nói, bài kiểm tra xếp trình độ |
 | `library.js` | Thư viện tài liệu |
+| `aptis-info.js`, `aptis-test1.js`, `aptis-test2.js` | Cấu trúc bài thi Aptis, chiến lược, nguồn tham khảo và các đề thi thử (thêm đề mới bằng `APTIS_TESTS.push({...})` theo mẫu) |
 
 Lộ trình được tạo tự động từ các file trên (hàm `buildPlan` trong `js/app.js`): thêm từ hoặc bài mới thì lộ trình tự chia lại.
 
