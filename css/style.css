@@ -561,3 +561,34 @@ audio { width: 100%; margin: 6px 0; }
   .ap-bar { grid-template-columns: 1fr 44px; }
   .ap-bar .ap-barbox { grid-column: 1 / -1; grid-row: 2; }
 }
+
+/* ---- Nghe, nói, lời giải ngữ pháp ---- */
+button.card.action { width: 100%; text-align: left; font: inherit; color: inherit; border: 0; cursor: pointer; }
+.chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+.gapline { font-size: 1.15rem; line-height: 2.2; }
+input.gap { width: auto; display: inline-block; padding: 4px 8px; margin: 0 2px; font-size: 1rem; }
+input.gap.good { border-color: #16a34a; background: #ecfdf3; }
+input.gap.bad { border-color: #dc2626; background: #fef2f2; text-decoration: line-through; }
+.gapfix { color: #16a34a; }
+.option.picked { border-color: var(--primary); background: var(--primary-soft); }
+.tline { padding: 8px 0; border-bottom: 1px dashed #e3e8f0; line-height: 1.6; }
+.tline:last-of-type { border-bottom: 0; }
+.big { font-size: 2rem; font-weight: 800; margin-bottom: 8px; }
+.live { margin-top: 6px; font-style: italic; color: var(--primary); min-height: 1.2em; }
+.btn.rec-on { background: #dc2626; animation: pulse 1.2s infinite; }
+@keyframes pulse { 50% { opacity: .7; } }
+.diff .miss[data-sayw] { cursor: pointer; text-decoration: underline dotted; }
+.chunkbox { margin-top: 8px; border-top: 1px dashed #e3e8f0; }
+.chunk { padding: 6px 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chunk > span { flex: 1 1 60%; font-weight: 600; }
+.chunk .feedback { flex-basis: 100%; margin: 0; }
+.fullsent { margin-top: 8px; font-size: 1.05rem; font-weight: 600; }
+.why { margin-top: 8px; line-height: 1.55; }
+.recap { margin-top: 8px; }
+.recap summary { cursor: pointer; color: var(--primary); font-weight: 600; }
+.mistake { padding: 8px 0; border-bottom: 1px dashed #e3e8f0; }
+.mistake:last-child { border-bottom: 0; }
+.mistake .wrong-s { color: #dc2626; text-decoration: line-through; }
+.mistake .right-s { color: #16a34a; font-weight: 600; }
+.w { text-decoration: underline dotted rgba(80, 100, 140, .35); text-underline-offset: 3px; }
+.gtable .w, .chip .w, .tr-pop .w { text-decoration: none; }

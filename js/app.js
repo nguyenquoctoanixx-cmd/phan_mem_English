@@ -24,9 +24,14 @@
     lib: {},              // url tài liệu -> true nếu đã học
     plan: null,           // lộ trình đang học { level, pace, start, tasks, shifted }
     planHistory: [],      // các lộ trình đã hoàn thành
+    heard: {},            // id câu nghe -> số lần đã nghe (ưu tiên câu mới)
+    said: {},             // id mẫu câu -> số lần nói đạt
+    accent: "en-US",      // giọng đọc và nhận diện: en-US | en-GB
   });
 
   let state = load();
+  // Mẫu câu nói chưa có id: tạo id ổn định từ nội dung câu
+  PHRASES.forEach((p) => { if (!p.id) p.id = "p-" + p.level.toLowerCase() + "-" + p.en.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40); });
 
   function load() {
     try {
@@ -34,6 +39,7 @@
       const s = Object.assign(defaultState(), saved);
       s.reminder = Object.assign(defaultState().reminder, saved.reminder);
       if (!LEVELS.includes(s.level)) s.level = "A2";
+      if (!["en-US", "en-GB"].includes(s.accent)) s.accent = "en-US";
       return s;
     } catch {
       return defaultState();
@@ -66,15 +72,40 @@
   const byLevel = (arr) => arr.filter((x) => x.level === state.level);
   const normalize = (s) => s.toLowerCase().replace(/[’']/g, "'").replace(/[^a-z0-9' ]+/g, " ").replace(/\s+/g, " ").trim();
 
+  // Đọc văn bản bằng giọng của trình duyệt. who: "A" | "B" | "N" để hội thoại có hai giọng khác nhau.
+  function voicesFor(lang) {
+    const vs = "speechSynthesis" in window ? speechSynthesis.getVoices() : [];
+    const exact = vs.filter((v) => v.lang && v.lang.replace("_", "-") === lang);
+    const en = vs.filter((v) => v.lang && v.lang.startsWith("en"));
+    return exact.length ? [...exact, ...en.filter((v) => !exact.includes(v))] : en;
+  }
+  let speakToken = 0;
+  function utter(text, rate, who) {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = state.accent;
+    u.rate = rate;
+    const vs = voicesFor(state.accent);
+    const v = who === "B" ? vs[1] || vs[0] : vs[0];
+    if (v) u.voice = v;
+    if (who === "B" && !(vs[1])) u.pitch = 1.35;
+    return u;
+  }
   function speak(text, rate = 0.9) {
     if (!("speechSynthesis" in window)) return alert("Trình duyệt của bạn chưa hỗ trợ đọc văn bản.");
+    speakToken++;
     speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = "en-US";
-    u.rate = rate;
-    const voice = speechSynthesis.getVoices().find((v) => v.lang && v.lang.startsWith("en"));
-    if (voice) u.voice = voice;
-    speechSynthesis.speak(u);
+    speechSynthesis.speak(utter(text, rate));
+  }
+  // Đọc lần lượt nhiều câu (hội thoại); gọi speakLines([]) để dừng
+  function speakLines(lines, rate = 0.9) {
+    if (!("speechSynthesis" in window)) return lines.length && alert("Trình duyệt của bạn chưa hỗ trợ đọc văn bản.");
+    const my = ++speakToken;
+    speechSynthesis.cancel();
+    lines.forEach(([who, text], k) => {
+      const u = utter(text, rate, who);
+      if (k < lines.length - 1) u.onend = () => { if (my !== speakToken) speechSynthesis.cancel(); };
+      speechSynthesis.speak(u);
+    });
   }
   if ("speechSynthesis" in window) speechSynthesis.getVoices();
 
@@ -86,7 +117,7 @@
     const sents = String(text).match(/[^.!?]+(?:[.!?]+|$)\s*/g) || [String(text)];
     // Giữ nguyên khoảng trắng gốc (không làm "8 p.m." thành "8 p. m.")
     return sents.map((sent) =>
-      `<span class="s">${sent.split(/([A-Za-z][A-Za-z'’-]*)/).map((t, i) => (i % 2 ? `<span class="w">${esc(t)}</span>` : esc(t))).join("")}</span>`,
+      `<span class="s">${sent.split(/([A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ'’-]*)/).map((t, i) => (i % 2 ? `<span class="w">${esc(t)}</span>` : esc(t))).join("")}</span>`,
     ).join("");
   }
   // Văn bản tiếng Việt chạm được (dịch cả cụm sang tiếng Anh)
@@ -195,7 +226,7 @@
           ${action("flashcards", "c1", "🃏", "Ôn từ vựng", due ? `${due} thẻ đang chờ ôn` : "Đã ôn hết thẻ hôm nay")}
           ${action("grammar", "c4", "📘", "Ngữ pháp", `12 thì + ${byLevel(GRAMMAR).length} chủ điểm ${state.level}`)}
           ${action("reading", "c3", "📖", "Đọc hiểu", `${byLevel(READING).length} bài đọc`)}
-          ${action("listening", "c6", "🎧", "Nghe & chép chính tả", `${byLevel(LISTENING).length} câu`)}
+          ${action("listening", "c6", "🎧", "Luyện nghe", `${byLevel(LISTENING).length} câu · ${byLevel(LISTEN_TALKS).length} bài hội thoại`)}
           ${action("speaking", "c5", "🎤", "Luyện nói", `${byLevel(PHRASES).length} mẫu câu giao tiếp`)}
           ${action("aptis", "c1", "🏅", "Luyện thi Aptis", aptisHint())}
           ${action("library", "c2", "📚", "Thư viện tài liệu", `${LIBRARY.length} tài liệu`)}
@@ -293,11 +324,36 @@
     },
 
     listening() {
-      runListening(shuffle(byLevel(LISTENING)), { title: `🎧 Nghe & chép chính tả ${state.level}`, again: () => views.listening() });
+      const sents = byLevel(LISTENING), talks = byLevel(LISTEN_TALKS);
+      const heard = seenCount(sents, "heard");
+      const talksDone = talks.filter((t) => state.done[t.id] !== undefined).length;
+      html(`
+        <h1>🎧 Luyện nghe ${state.level}</h1>
+        <p class="sub">${sents.length} câu và ${talks.length} bài nghe hiểu. Mỗi lượt ưu tiên những câu bạn <b>chưa nghe</b>, nên sẽ không lặp lại mãi vài câu.</p>
+        ${accentChips(() => views.listening())}
+        <div class="grid-2">
+          <button class="card action" id="m-dict"><span class="ico c6">✍️</span><div><b>Chép chính tả</b><p class="hint">10 câu mỗi lượt · nghe rồi gõ lại cả câu · có gợi ý</p></div></button>
+          <button class="card action" id="m-gap"><span class="ico c3">🧩</span><div><b>Điền từ còn thiếu</b><p class="hint">10 câu · nghe và điền 1–2 từ bị che (dễ hơn)</p></div></button>
+        </div>
+        <div class="card hint">Đã nghe <b>${heard}/${sents.length}</b> câu · đã làm <b>${talksDone}/${talks.length}</b> bài nghe hiểu.
+          <div class="progress" style="margin-top:8px"><div style="width:${Math.round((heard / Math.max(1, sents.length)) * 100)}%"></div></div></div>
+        <h2>💬 Nghe hiểu hội thoại</h2>
+        <p class="hint">Nghe một đoạn hội thoại hoặc thông báo rồi trả lời câu hỏi, giống đề thi thật. Lời thoại hiện sau khi nộp bài.</p>
+        ${talks.map((t) => `
+          <div class="card list-item" data-talk="${t.id}">
+            <div><b>${esc(t.title)}</b><div class="hint">${t.lines.length > 1 ? "Hội thoại" : "Bài nói"} · ${t.questions.length} câu hỏi</div></div>
+            ${badge(t.id)}
+          </div>`).join("")}`);
+      on("m-dict", () => runListening(pickFresh(sents, 10, state.heard), { title: `✍️ Chép chính tả ${state.level}`, back: "#listening",
+        again: () => views.listening() }));
+      on("m-gap", () => runGapFill(pickFresh(sents, 10, state.heard), { title: `🧩 Điền từ còn thiếu ${state.level}`, back: "#listening" }));
+      $view.querySelectorAll("[data-talk]").forEach((el) => (el.onclick = () => runTalk(talks.find((t) => t.id === el.dataset.talk))));
     },
 
     speaking() {
-      speakingList(byLevel(PHRASES), { title: `🎤 Luyện nói ${state.level}` });
+      const all = byLevel(PHRASES);
+      const go = () => speakingList(pickFresh(all, 8, state.said), { title: `🎤 Luyện nói ${state.level}`, more: go });
+      go();
     },
 
     library() {
@@ -505,17 +561,109 @@
     });
   }
 
+  // Một câu hỏi ngữ pháp: đề chạm được để xem nghĩa; sau khi trả lời hiện câu hoàn chỉnh và lời giải
+  function fillBlanks(q, opt) {
+    const parts = opt.split(/\s*\/\s*/);
+    let k = 0;
+    return q.replace(/_{2,}/g, () => parts[Math.min(k++, parts.length - 1)]);
+  }
+  function grammarQ(q, lesson) {
+    const opts = shuffle(q.options.map((o, i) => ({ o, i })));
+    return {
+      prompt: enHTML(q.q), options: opts.map((x) => x.o), answer: opts.findIndex((x) => x.i === q.answer),
+      why: q.why, full: fillBlanks(q.q, q.options[q.answer]), lesson,
+    };
+  }
   // Câu hỏi ngữ pháp lấy từ các bài đã học
   function grammarQuestions(lessons, n) {
-    return shuffle(lessons.flatMap((g) => g.questions)).slice(0, n).map((q) => {
-      const opts = shuffle(q.options.map((o, i) => ({ o, i })));
-      return { prompt: esc(q.q), options: opts.map((x) => x.o), answer: opts.findIndex((x) => x.i === q.answer), why: q.why };
-    });
+    return shuffle(lessons.flatMap((g) => g.questions.map((q) => ({ q, g })))).slice(0, n).map(({ q, g }) => grammarQ(q, g));
   }
 
-  // Nghe & chép chính tả
+  // ---------- So khớp câu khoan dung (dùng cho nghe và nói) ----------
+  // Đưa hai câu về cùng một dạng: mở rộng viết tắt (I'm → I am), số → chữ, chính tả Anh-Anh → Anh-Mỹ, bỏ dấu câu.
+  const ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
+  const TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+  function numWords(n) {
+    if (n < 20) return ONES[n];
+    if (n < 100) return TENS[Math.floor(n / 10)] + (n % 10 ? " " + ONES[n % 10] : "");
+    if (n < 1000) return ONES[Math.floor(n / 100)] + " hundred" + (n % 100 ? " " + numWords(n % 100) : "");
+    if (n < 10000) return numWords(Math.floor(n / 1000)) + " thousand" + (n % 1000 ? " " + numWords(n % 1000) : "");
+    return String(n);
+  }
+  const CONTR = [
+    [/\bcan't\b/g, "can not"], [/\bcannot\b/g, "can not"], [/\bwon't\b/g, "will not"], [/\bshan't\b/g, "shall not"], [/\blet's\b/g, "let us"],
+    [/n't\b/g, " not"], [/'m\b/g, " am"], [/'re\b/g, " are"], [/'ve\b/g, " have"], [/'ll\b/g, " will"], [/'d\b/g, " would"],
+    [/\b(he|she|it|that|what|there|here|who|where|how|when|this|everything|nothing|everyone)'s\b/g, "$1 is"],
+  ];
+  const BRIT = { practise: "practice", practised: "practiced", practising: "practicing", programme: "program", programmes: "programs", grey: "gray", jewellery: "jewelry", mum: "mom", tyre: "tire", tyres: "tires", cheque: "check", aeroplane: "airplane", enrol: "enroll", fulfil: "fulfill", manoeuvre: "maneuver", okay: "ok" };
+  function amer(w) {
+    if (BRIT[w]) return BRIT[w];
+    return w
+      .replace(/^(col|fav|behavi|neighb|lab|hon|hum|flav|harb|rum|endeav|sav)our(s|ed|ing|ite|ites|able|hood|hoods)?$/, "$1or$2")
+      .replace(/^(real|organ|apolog|recogn|critic|emphas|summar|priorit|minim|maxim|special|standard|modern|util|memor|categor|character|general|visual|final|global|optim|author|civil|familiar|sympath|symbol|central|person|popular|revolution|social|urban)is(e|es|ed|ing|ation|ations|er|ers)$/, "$1iz$2")
+      .replace(/^(analy|paraly)s(e|es|ed|ing)$/, "$1z$2")
+      .replace(/^(cen|thea|me|li|fib|lus)tre(s|d)?$/, "$1ter$2")
+      .replace(/^(travel|cancel|label|model|fuel|signal|level|counsel|equal|marvel)l(ed|ing|er|ers)$/, "$1$2");
+  }
+  function canon(s) {
+    let t = ` ${String(s).toLowerCase().replace(/[’‘`´]/g, "'")} `;
+    t = t.replace(/(\d{1,2}):(\d{2})/g, (m, h, mm) => ` ${numWords(+h)} ${+mm ? (+mm < 10 ? "oh " : "") + numWords(+mm) : ""} `);
+    t = t.replace(/\$(\d+)(?:\.(\d{2}))?/g, (m, d, c) => ` ${numWords(+d)} dollars ${c && +c ? numWords(+c) : ""} `);
+    t = t.replace(/(\d+)\s*%/g, "$1 percent").replace(/(\d+)°c?/g, "$1 degrees");
+    t = t.replace(/(\d+)(st|nd|rd|th)\b/g, "$1").replace(/\b([ap])\.\s?m\b\.?/g, "$1m");
+    for (const [re, r] of CONTR) t = t.replace(re, r);
+    t = t.replace(/[^a-z0-9' ]+/g, " ").replace(/'/g, "");
+    return t.split(/\s+/).filter(Boolean).flatMap((w) => (/^\d+$/.test(w) ? numWords(+w).split(" ") : [amer(w)]));
+  }
+  // So khớp từng từ (dãy con chung dài nhất). Trả về HTML tô màu, tỉ lệ đúng và các từ còn thiếu.
+  function compareWords(target, attempt, { sayMissed = false } = {}) {
+    const words = String(target).split(/\s+/).filter(Boolean);
+    const t = [], owner = [];
+    words.forEach((w, k) => canon(w).forEach((x) => { t.push(x); owner.push(k); }));
+    const a = canon(attempt);
+    const dp = Array.from({ length: t.length + 1 }, () => new Array(a.length + 1).fill(0));
+    for (let x = t.length - 1; x >= 0; x--)
+      for (let y = a.length - 1; y >= 0; y--)
+        dp[x][y] = t[x] === a[y] ? dp[x + 1][y + 1] + 1 : Math.max(dp[x + 1][y], dp[x][y + 1]);
+    const hit = new Array(t.length).fill(false);
+    for (let x = 0, y = 0; x < t.length && y < a.length;) {
+      if (t[x] === a[y]) { hit[x] = true; x++; y++; }
+      else if (dp[x + 1][y] >= dp[x][y + 1]) x++;
+      else y++;
+    }
+    const okWord = words.map((_, k) => owner.every((o, i) => o !== k || hit[i]));
+    const missed = words.filter((_, k) => !okWord[k]).map((w) => w.replace(/^[^A-Za-z0-9']+|[^A-Za-z0-9']+$/g, "")).filter(Boolean);
+    const out = words.map((w, k) => okWord[k] ? `<span class="ok">${esc(w)}</span>`
+      : `<span class="miss"${sayMissed ? ` data-sayw="${esc(w.replace(/[^A-Za-z0-9' -]/g, ""))}" title="Bấm để nghe từ này"` : ""}>${esc(w)}</span>`).join(" ");
+    const lcs = dp[0][0];
+    return {
+      html: out, missed,
+      ratio: t.length ? lcs / Math.max(t.length, a.length) : 0,           // chép chính tả: tính cả từ thừa
+      speech: t.length ? lcs / Math.max(t.length, a.length - 2) : 0,     // nói: nới cho 1–2 từ thừa do máy nghe nhầm
+    };
+  }
+  const sameWord = (a, b) => canon(a).join(" ") === canon(b).join(" ") && canon(a).length > 0;
+
+  // Chọn n mục, ưu tiên mục ít luyện nhất (để không lặp lại mãi vài câu)
+  function pickFresh(items, n, seen) {
+    return shuffle(items).sort((x, y) => (seen[x.id] || 0) - (seen[y.id] || 0)).slice(0, n);
+  }
+  const bump = (bag, id) => { state[bag][id] = (state[bag][id] || 0) + 1; save(); };
+  const seenCount = (items, bag) => items.filter((x) => state[bag][x.id]).length;
+
+  // Chọn giọng đọc Anh-Mỹ / Anh-Anh
+  function accentChips(rerender) {
+    const a = state.accent;
+    setTimeout(() => $view.querySelectorAll("[data-accent]").forEach((b) => (b.onclick = () => { state.accent = b.dataset.accent; save(); rerender(); })));
+    return `<div class="chips" style="margin:0 0 10px"><span class="hint" style="align-self:center">Giọng:</span>
+      <button class="chip ${a === "en-US" ? "active" : ""}" data-accent="en-US">🇺🇸 Anh-Mỹ</button>
+      <button class="chip ${a === "en-GB" ? "active" : ""}" data-accent="en-GB">🇬🇧 Anh-Anh</button></div>`;
+  }
+
+  // ---------- Nghe ----------
+  // Chép chính tả: nghe rồi gõ lại cả câu
   function runListening(items, { title, back, onFinish, again }) {
-    let i = 0, correct = 0, checked = false;
+    let i = 0, correct = 0, checked = false, hints = 0;
     function render() {
       if (i >= items.length) {
         const score = correct / items.length;
@@ -526,17 +674,20 @@
         return;
       }
       const item = items[i];
+      hints = 0;
       html(`
         ${back ? `<a href="${back}" class="hint">← Quay lại</a>` : ""}
         <h1>${esc(title)}</h1>
-        <p class="sub">Bấm nghe (bao nhiêu lần cũng được), rồi gõ lại câu bạn nghe được.</p>
+        <p class="sub">Bấm nghe (bao nhiêu lần cũng được), rồi gõ lại câu bạn nghe được. Không cần gõ dấu câu hay viết hoa; viết tắt (I'm / I am) đều được chấp nhận.</p>
         <div class="progress"><div style="width:${(i / items.length) * 100}%"></div></div>
         <div class="card">
-          <div class="hint">Câu ${i + 1}/${items.length}</div>
+          <div class="hint">Câu ${i + 1}/${items.length} · ${item.text.split(/\s+/).length} từ</div>
           <div class="row" style="margin:10px 0 14px">
             <button class="btn" id="play">▶ Nghe</button>
             <button class="btn secondary" id="slow">🐢 Nghe chậm</button>
+            <button class="btn secondary" id="hint">💡 Gợi ý</button>
           </div>
+          <div id="hintbox" class="hint" style="margin-bottom:8px"></div>
           <input type="text" id="answer" placeholder="Gõ câu bạn nghe được..." autocomplete="off" autocapitalize="off" spellcheck="false" />
           <div id="fb" class="feedback"></div>
           <p></p>
@@ -545,16 +696,26 @@
       const input = document.getElementById("answer");
       on("play", () => speak(item.text, 0.9));
       on("slow", () => speak(item.text, 0.6));
+      on("hint", () => {
+        hints++;
+        const ws = item.text.split(/\s+/);
+        document.getElementById("hintbox").innerHTML = hints === 1
+          ? `Câu có <b>${ws.length}</b> từ: ${ws.map((w) => `<code>${esc(w.replace(/[A-Za-z]/g, "_"))}</code>`).join(" ")}`
+          : `Chữ cái đầu: ${ws.map((w) => `<code>${esc(w.replace(/^([^A-Za-z]*[A-Za-z])|[A-Za-z]/g, (m, f) => f || "_"))}</code>`).join(" ")}`;
+        if (hints >= 2) document.getElementById("hint").disabled = true;
+      });
       const check = () => {
         if (checked) { i++; checked = false; return render(); }
         const { html: diff, ratio } = compareWords(item.text, input.value);
-        const ok = ratio >= 0.9;
+        const ok = ratio >= 0.85;
         if (ok) correct++;
         checked = true;
+        if (item.id) bump("heard", item.id);
         document.getElementById("fb").innerHTML = `
           <div class="${ok ? "ok" : "no"}">${ok ? "✔ Chính xác!" : `Đúng ${Math.round(ratio * 100)}% các từ`}</div>
           <div class="diff" style="margin-top:6px">${diff}</div>
-          <div class="hint">Câu đúng: ${enHTML(item.text)}</div>`;
+          <div class="hint" style="margin-top:6px">Câu đúng: ${enHTML(item.text)}</div>
+          ${item.vi ? `<div class="hint">Nghĩa: ${viHTML(item.vi, item.text)}</div>` : ""}`;
         document.getElementById("check").textContent = "Câu tiếp theo →";
       };
       on("check", check);
@@ -565,53 +726,284 @@
     render();
   }
 
-  // Luyện nói các mẫu câu; onDone: hiện nút "Đã luyện xong" (dùng cho lộ trình)
-  function speakingList(items, { title, back, onDone }) {
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  // Điền từ còn thiếu: nghe câu, gõ 1–2 từ bị che
+  const STOP = new Set(typeof COMMON_WORDS === "undefined" ? [] : Object.keys(COMMON_WORDS).map((w) => w.toLowerCase()));
+  function gapWords(text, n) {
+    const ws = text.split(/\s+/);
+    const cand = ws.map((w, k) => ({ k, core: w.replace(/^[^A-Za-z]+|[^A-Za-z']+$/g, "") }))
+      .filter((x) => x.core.length >= 4 && /^[A-Za-z']+$/.test(x.core) && !STOP.has(x.core.toLowerCase()) && x.k > 0);
+    return shuffle(cand).slice(0, n).sort((a, b) => a.k - b.k);
+  }
+  function runGapFill(items, { title, back, onFinish }) {
+    let i = 0, right = 0, total = 0, checked = false;
+    function render() {
+      if (i >= items.length) {
+        const score = total ? right / total : 0;
+        addXP(Math.round(score * 20));
+        onFinish && onFinish(score);
+        html(resultCard(title, right, total || 1, back || null));
+        on("again", () => runGapFill(pickFresh(items, items.length, state.heard), { title, back, onFinish }));
+        return;
+      }
+      const item = items[i];
+      const gaps = gapWords(item.text, item.level === "A2" ? 1 : 2);
+      const ws = item.text.split(/\s+/);
+      const gk = new Map(gaps.map((g, j) => [g.k, j]));
+      html(`
+        ${back ? `<a href="${back}" class="hint">← Quay lại</a>` : ""}
+        <h1>${esc(title)}</h1>
+        <p class="sub">Nghe câu và gõ từ còn thiếu vào ô trống.</p>
+        <div class="progress"><div style="width:${(i / items.length) * 100}%"></div></div>
+        <div class="card">
+          <div class="hint">Câu ${i + 1}/${items.length}</div>
+          <div class="row" style="margin:10px 0 14px">
+            <button class="btn" id="play">▶ Nghe</button>
+            <button class="btn secondary" id="slow">🐢 Nghe chậm</button>
+          </div>
+          <p class="gapline">${ws.map((w, k) => {
+            if (!gk.has(k)) return esc(w);
+            const g = gaps[gk.get(k)];
+            const [pre, post] = w.split(g.core);
+            return `${esc(pre || "")}<input class="gap" data-j="${gk.get(k)}" size="${Math.max(4, g.core.length)}" autocomplete="off" autocapitalize="off" spellcheck="false">${esc(post || "")}`;
+          }).join(" ")}</p>
+          <div id="fb" class="feedback"></div>
+          <p></p>
+          <button class="btn" id="check">Kiểm tra</button>
+        </div>`);
+      const inputs = [...$view.querySelectorAll(".gap")];
+      on("play", () => speak(item.text, 0.9));
+      on("slow", () => speak(item.text, 0.6));
+      const check = () => {
+        if (checked) { i++; checked = false; return render(); }
+        checked = true;
+        let ok = 0;
+        inputs.forEach((inp) => {
+          const g = gaps[inp.dataset.j];
+          const good = sameWord(inp.value, g.core);
+          if (good) ok++;
+          inp.classList.add(good ? "good" : "bad");
+          inp.disabled = true;
+          if (!good) inp.insertAdjacentHTML("afterend", ` <b class="gapfix">${esc(g.core)}</b>`);
+        });
+        right += ok; total += gaps.length;
+        bump("heard", item.id);
+        document.getElementById("fb").innerHTML = `
+          <div class="${ok === gaps.length ? "ok" : "no"}">${ok === gaps.length ? "✔ Chính xác!" : `Đúng ${ok}/${gaps.length} từ`}</div>
+          <div class="hint" style="margin-top:6px">Cả câu: ${enHTML(item.text)}</div>
+          ${item.vi ? `<div class="hint">Nghĩa: ${viHTML(item.vi, item.text)}</div>` : ""}`;
+        document.getElementById("check").textContent = "Câu tiếp theo →";
+      };
+      on("check", check);
+      inputs.forEach((inp, k) => inp.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter") return;
+        if (k + 1 < inputs.length && !checked) inputs[k + 1].focus(); else check();
+      }));
+      if (!gaps.length) { i++; return render(); }
+      inputs[0].focus();
+      setTimeout(() => speak(item.text), 300);
+    }
+    render();
+  }
+
+  // Nghe hiểu hội thoại/độc thoại: nghe cả bài (hai giọng), trả lời câu hỏi, rồi xem lời thoại
+  const WHO = { A: "👤 A", B: "👥 B", N: "🎙️" };
+  function runTalk(talk, { back = "#listening", onFinish } = {}) {
+    const picks = {};
+    let done = false;
+    const play = (rate) => speakLines(talk.lines, rate);
+    function render() {
+      html(`
+        <a href="${back}" class="hint" id="tback">← Quay lại</a>
+        <h1>🎧 ${esc(talk.title)}</h1>
+        <p class="sub"><span class="tag">${talk.level}</span> ${talk.lines.length > 1 ? "Hội thoại hai người" : "Bài nói"} · Nghe bao nhiêu lần cũng được, rồi chọn đáp án.</p>
+        <div class="card">
+          <div class="row">
+            <button class="btn" id="play">▶ Nghe cả bài</button>
+            <button class="btn secondary" id="slow">🐢 Nghe chậm</button>
+            <button class="btn secondary" id="stop">⏹ Dừng</button>
+          </div>
+        </div>
+        ${talk.questions.map((q, k) => `
+          <div class="card">
+            <p style="font-weight:600;margin-top:0">${k + 1}. ${enHTML(q.q)}</p>
+            <div class="options">${q.options.map((o, j) => {
+              const cls = done ? (j === q.answer ? "correct" : picks[k] === j ? "wrong" : "") : picks[k] === j ? "picked" : "";
+              return `<button class="option ${cls}" data-q="${k}" data-o="${j}" ${done ? "disabled" : ""}>${esc(o)}</button>`;
+            }).join("")}</div>
+          </div>`).join("")}
+        ${done ? `
+          <div class="card" style="text-align:center"><div class="big">${talk.questions.filter((q, k) => picks[k] === q.answer).length}/${talk.questions.length}</div>
+            <div class="row" style="justify-content:center"><button class="btn secondary" id="again">↻ Làm lại</button><a class="btn" href="${back}">Bài khác →</a></div></div>
+          <h2>📝 Lời thoại</h2>
+          <div class="card">${talk.lines.map(([who, text]) => `
+            <div class="tline"><span class="tag">${WHO[who] || who}</span> ${enHTML(text)}
+              <button class="btn secondary small" data-speak-line="${esc(text)}">🔊</button></div>`).join("")}
+            <p class="hint" style="margin-bottom:0">💡 Chạm vào từ bất kỳ để xem nghĩa; bấm "Dịch cả câu" trong hộp nghĩa để hiểu cả câu.</p></div>`
+          : `<div class="card" style="text-align:center"><button class="btn" id="submit">Nộp bài</button>
+             <p class="hint" style="margin-bottom:0">Lời thoại sẽ hiện sau khi nộp bài.</p></div>`}`);
+      on("play", () => play(0.9));
+      on("slow", () => play(0.7));
+      on("stop", () => speakLines([]));
+      on("tback", () => speakLines([]));
+      $view.querySelectorAll("[data-q]").forEach((b) => (b.onclick = () => { picks[b.dataset.q] = Number(b.dataset.o); render(); }));
+      $view.querySelectorAll("[data-speak-line]").forEach((b) => (b.onclick = () => speak(b.dataset.speakLine)));
+      on("submit", () => {
+        const miss = talk.questions.length - Object.keys(picks).length;
+        if (miss && !confirm(`Còn ${miss} câu chưa chọn. Vẫn nộp bài?`)) return;
+        done = true;
+        speakLines([]);
+        const score = talk.questions.filter((q, k) => picks[k] === q.answer).length / talk.questions.length;
+        markDone(talk.id, score);
+        addXP(Math.round(score * 15));
+        onFinish && onFinish(score);
+        render();
+      });
+      on("again", () => { Object.keys(picks).forEach((k) => delete picks[k]); done = false; render(); play(0.9); });
+    }
+    render();
+  }
+
+  // ---------- Nói ----------
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const IN_APP = /FBAN|FBAV|FB_IAB|Instagram|Zalo|Line\/|MicroMessenger|TikTok/i.test(navigator.userAgent);
+  const REC_ERR = {
+    "no-speech": "Máy chưa nghe thấy giọng nói. Bấm 🎤, đợi dòng “Đang nghe…” hiện ra rồi nói ngay, to và rõ hơn một chút.",
+    "not-allowed": "Ứng dụng chưa được phép dùng micro. Bấm biểu tượng ổ khóa (hoặc ⋮) cạnh địa chỉ web → Quyền → cho phép Micro, rồi tải lại trang.",
+    "service-not-allowed": "Trình duyệt đang chặn nhận diện giọng nói. Hãy mở bằng Google Chrome (Android/máy tính) hoặc Safari (iPhone).",
+    "audio-capture": "Không tìm thấy micro. Kiểm tra tai nghe/micro đã cắm chưa, hoặc ứng dụng khác đang dùng micro.",
+    network: "Nhận diện giọng nói của trình duyệt cần mạng Internet. Kiểm tra kết nối rồi thử lại.",
+    "language-not-supported": "Trình duyệt chưa hỗ trợ giọng này. Hãy thử chọn giọng Anh-Mỹ.",
+  };
+  // Chia câu dài thành các cụm ngắn (theo dấu phẩy và khoảng 4–6 từ) để luyện dễ hơn
+  const BREAK = new Set(["and", "but", "or", "because", "so", "if", "when", "while", "that", "which", "who", "where", "to", "with", "for", "about", "before", "after", "although", "than", "in", "on", "at", "from"]);
+  function chunks(text) {
+    const out = [];
+    for (const part of text.split(/(?<=[,;:–—])\s+/)) {
+      const ws = part.split(/\s+/);
+      let cur = [];
+      ws.forEach((w, k) => {
+        const rest = ws.length - k;
+        if (cur.length >= 3 && rest >= 2 && (BREAK.has(w.toLowerCase()) && cur.length >= 3 || cur.length >= 6)) { out.push(cur.join(" ")); cur = []; }
+        cur.push(w);
+      });
+      if (cur.length) out.push(cur.join(" "));
+    }
+    return out;
+  }
+  let activeRec = null;
+  function recordInto(target, btn, fb, onScore) {
+    if (activeRec) { activeRec.stop(); return; }
+    if ("speechSynthesis" in window) speechSynthesis.cancel();
+    const rec = new SR();
+    activeRec = rec;
+    rec.lang = state.accent;
+    rec.interimResults = true;
+    rec.maxAlternatives = 5;
+    rec.continuous = false;
+    const label = btn.textContent;
+    btn.textContent = "⏹ Dừng";
+    btn.classList.add("rec-on");
+    fb.innerHTML = `<div class="hint">🎙 Đang nghe… hãy đọc: <b>${esc(target)}</b></div><div class="live"></div>`;
+    const live = fb.querySelector(".live");
+    let alts = [], interim = "", err = "";
+    rec.onresult = (e) => {
+      interim = [...e.results].map((r) => r[0].transcript).join(" ");
+      live.textContent = interim;
+      const last = e.results[e.results.length - 1];
+      if (last.isFinal) alts = [...last].map((x) => x.transcript);
+    };
+    rec.onerror = (e) => { err = e.error; };
+    rec.onend = () => {
+      activeRec = null;
+      btn.textContent = label;
+      btn.classList.remove("rec-on");
+      const heard = alts.length ? alts : interim ? [interim] : [];
+      if (!heard.length) {
+        if (err === "aborted") { fb.innerHTML = ""; return; }
+        fb.innerHTML = `<div class="no">${esc(REC_ERR[err] || REC_ERR["no-speech"])}</div>`;
+        return;
+      }
+      let best = { speech: -1 };
+      for (const said of heard) {
+        const r = compareWords(target, said, { sayMissed: true });
+        if (r.speech > best.speech) best = { ...r, said };
+      }
+      const pct = Math.round(Math.min(1, best.speech) * 100);
+      const lvl = pct >= 85 ? "good" : pct >= 65 ? "fair" : "bad";
+      fb.innerHTML = `
+        <div class="${lvl === "bad" ? "no" : "ok"}">${lvl === "good" ? "👏 Rất tốt!" : lvl === "fair" ? "👍 Khá tốt, chỉ cần sửa vài từ." : "Thử lại nhé!"} Độ chính xác: ${pct}%</div>
+        <div class="hint">Máy nghe được: "${esc(best.said)}"</div>
+        <div class="diff">${best.html}</div>
+        ${best.missed.length ? `<div class="hint">🔴 Từ màu đỏ là từ máy chưa nghe rõ. <b>Bấm vào từ đỏ</b> để nghe cách đọc, rồi nói lại cả câu.</div>` : ""}`;
+      fb.querySelectorAll("[data-sayw]").forEach((s) => (s.onclick = () => speak(s.dataset.sayw, 0.7)));
+      onScore && onScore(pct);
+    };
+    try { rec.start(); } catch { rec.onend(); }
+  }
+
+  const SPEAK_TIPS = `
+    <details class="card"><summary><b>💡 Mẹo để máy nghe rõ giọng bạn</b></summary>
+      <ul class="notes">
+        <li>Bấm 🎤, đợi dòng <b>“Đang nghe…”</b> rồi mới nói; nói xong im lặng 1 giây, máy sẽ tự chấm.</li>
+        <li>Nói <b>liền mạch cả câu</b>, tốc độ vừa phải, không cần nói nhanh. Ngập ngừng lâu máy sẽ dừng nghe.</li>
+        <li>Để điện thoại cách miệng khoảng một gang tay, chỗ yên tĩnh, tắt quạt/tivi gần đó.</li>
+        <li>Câu dài khó nói? Bấm <b>✂️ Luyện từng cụm</b> để tập từng đoạn ngắn trước rồi mới nói cả câu.</li>
+        <li>Từ nào hiện màu đỏ thì bấm vào để nghe lại cách đọc chậm.</li>
+        <li>Viết tắt hay viết đầy đủ đều được tính đúng (I'm = I am), số đọc bằng chữ cũng được.</li>
+        <li>Nếu mở ứng dụng từ Zalo/Facebook, micro thường bị chặn: hãy mở bằng <b>Chrome</b> (Android) hoặc <b>Safari</b> (iPhone).</li>
+      </ul></details>`;
+
+  // Luyện nói các mẫu câu; onDone: hiện nút "Đã luyện xong" (dùng cho lộ trình); more: đổi bộ câu khác
+  function speakingList(items, { title, back, onDone, more }) {
+    const rerender = () => speakingList(items, { title, back, onDone, more });
+    const long = (p) => p.en.split(/\s+/).length > 6;
     html(`
       ${back ? `<a href="${back}" class="hint">← Quay lại</a>` : ""}
       <h1>${esc(title)}</h1>
-      <p class="sub">Nghe mẫu câu, rồi bấm 🎤 và đọc lại. Ứng dụng sẽ chấm độ chính xác.${onDone ? " Đọc to mỗi câu ít nhất 3 lần rồi bấm <b>Đã luyện xong</b>." : ""}</p>
-      ${SR ? "" : `<div class="card notice hint">⚠️ Trình duyệt này chưa hỗ trợ nhận diện giọng nói. Hãy dùng Google Chrome hoặc Microsoft Edge để chấm phát âm. Bạn vẫn có thể nghe mẫu và tự luyện.</div>`}
+      <p class="sub">Nghe mẫu câu, rồi bấm 🎤 và đọc lại. Từ 65% là đạt, từ 85% là rất tốt.${onDone ? " Đọc to mỗi câu ít nhất 3 lần rồi bấm <b>Đã luyện xong</b>." : ""}</p>
+      ${accentChips(rerender)}
+      ${IN_APP ? `<div class="card notice hint">⚠️ Bạn đang mở trong ứng dụng Zalo/Facebook… nên micro thường bị chặn. Bấm ⋮ hoặc ⋯ → <b>Mở bằng trình duyệt</b> (Chrome/Safari) để luyện nói.</div>`
+        : SR ? "" : `<div class="card notice hint">⚠️ Trình duyệt này chưa hỗ trợ nhận diện giọng nói. Hãy dùng Google Chrome, Microsoft Edge hoặc Safari (iPhone). Bạn vẫn có thể nghe mẫu và tự luyện.</div>`}
+      ${SPEAK_TIPS}
       ${items.map((p, idx) => `
         <div class="card">
-          <span class="tag">${esc(p.situation)}</span>
+          <span class="tag">${esc(p.situation)}</span> ${state.said[p.id] ? `<span class="tag">✔ đã nói ${state.said[p.id]} lần</span>` : ""}
           <p style="font-size:1.15rem;margin:10px 0 2px"><b>${enHTML(p.en)}</b></p>
           <p class="hint" style="margin:0 0 12px">${viHTML(p.vi, p.en)}</p>
           <div class="row">
             <button class="btn secondary small" data-say="${idx}">🔊 Nghe mẫu</button>
+            <button class="btn secondary small" data-slow="${idx}">🐢 Chậm</button>
             ${SR ? `<button class="btn small" data-rec="${idx}">🎤 Nói</button>` : ""}
+            ${long(p) ? `<button class="btn secondary small" data-chunk="${idx}">✂️ Luyện từng cụm</button>` : ""}
           </div>
+          <div class="chunkbox" id="ck-${idx}" hidden></div>
           <div class="feedback" id="sfb-${idx}"></div>
         </div>`).join("")}
+      ${more ? `<div class="card" style="text-align:center"><button class="btn secondary" id="spmore">🔄 Đổi bộ câu khác</button></div>` : ""}
       ${onDone ? `<div class="card" style="text-align:center"><button class="btn good" id="spdone">✔ Đã luyện xong</button></div>` : ""}`);
     on("spdone", () => { addXP(5); onDone(); });
+    on("spmore", more);
     $view.querySelectorAll("[data-say]").forEach((b) => (b.onclick = () => speak(items[b.dataset.say].en)));
+    $view.querySelectorAll("[data-slow]").forEach((b) => (b.onclick = () => speak(items[b.dataset.slow].en, 0.65)));
     $view.querySelectorAll("[data-rec]").forEach((b) => (b.onclick = () => {
-      const idx = b.dataset.rec;
-      const fb = document.getElementById(`sfb-${idx}`);
-      const rec = new SR();
-      rec.lang = "en-US";
-      rec.interimResults = false;
-      rec.maxAlternatives = 3;
-      b.disabled = true;
-      b.textContent = "🎙 Đang nghe...";
-      rec.onresult = (e) => {
-        let best = { ratio: -1 };
-        for (const alt of e.results[0]) {
-          const r = compareWords(items[idx].en, alt.transcript);
-          if (r.ratio > best.ratio) best = { ...r, said: alt.transcript };
-        }
-        const pct = Math.round(best.ratio * 100);
-        if (pct >= 80) addXP(5);
-        fb.innerHTML = `
-          <div class="${pct >= 80 ? "ok" : "no"}">${pct >= 80 ? "👏 Rất tốt!" : "Thử lại nhé!"} Độ chính xác: ${pct}%</div>
-          <div class="hint">Bạn nói: "${esc(best.said)}"</div>
-          <div class="diff">${best.html}</div>`;
-      };
-      rec.onerror = (e) => { fb.innerHTML = `<div class="no">Không nghe được (${esc(e.error)}). Hãy cho phép dùng micro và thử lại.</div>`; };
-      rec.onend = () => { b.disabled = false; b.textContent = "🎤 Nói"; };
-      rec.start();
+      const p = items[b.dataset.rec];
+      recordInto(p.en, b, document.getElementById(`sfb-${b.dataset.rec}`), (pct) => {
+        if (pct >= 65) { addXP(pct >= 85 ? 5 : 3); if (p.id) bump("said", p.id); }
+      });
+    }));
+    $view.querySelectorAll("[data-chunk]").forEach((b) => (b.onclick = () => {
+      const idx = b.dataset.chunk, box = document.getElementById(`ck-${idx}`);
+      box.hidden = !box.hidden;
+      if (box.hidden || box.dataset.ready) return;
+      box.dataset.ready = "1";
+      const cs = chunks(items[idx].en);
+      box.innerHTML = `<p class="hint" style="margin:8px 0 4px">Tập từng cụm: nghe → nói. Khi các cụm đều ổn, nói lại cả câu bằng nút 🎤 Nói ở trên.</p>` + cs.map((c, j) => `
+        <div class="chunk"><span>${enHTML(c)}</span>
+          <button class="btn secondary small" data-csay="${j}">🔊</button>
+          ${SR ? `<button class="btn small" data-crec="${j}">🎤</button>` : ""}
+          <div class="feedback" id="cfb-${idx}-${j}"></div></div>`).join("");
+      box.querySelectorAll("[data-csay]").forEach((x) => (x.onclick = () => speak(cs[x.dataset.csay], 0.75)));
+      box.querySelectorAll("[data-crec]").forEach((x) => (x.onclick = () => recordInto(cs[x.dataset.crec], x, document.getElementById(`cfb-${idx}-${x.dataset.crec}`))));
     }));
   }
 
@@ -623,7 +1015,7 @@
   };
   const PASS = 0.6;      // điểm tối thiểu để qua bài ngữ pháp / đọc
   const EXAM_PASS = 0.7; // điểm tối thiểu cho bài kiểm tra tuần / thi cuối khóa
-  const TASK_ICON = { words: "🃏", grammar: "📘", reading: "📖", listen: "🎧", speak: "🎤", review: "✅", check: "📝", final: "🏆", aptis: "🏅" };
+  const TASK_ICON = { words: "🃏", grammar: "📘", reading: "📖", listen: "🎧", talk: "💬", speak: "🎤", review: "✅", check: "📝", final: "🏆", aptis: "🏅" };
   let APTIS = null; // module Luyện thi Aptis (gán ở cuối file)
   const WEEKDAYS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 
@@ -644,6 +1036,7 @@
     const readings = READING.filter((r) => r.level === level);
     const listen = LISTENING.filter((x) => x.level === level);
     const phrases = PHRASES.filter((x) => x.level === level);
+    const talks = LISTEN_TALKS.filter((x) => x.level === level);
 
     // Bài chính: ngữ pháp, xen bài đọc rải đều ở giữa
     const main = lessons.map((g) => ({ type: "grammar", ref: g }));
@@ -656,7 +1049,7 @@
 
     const wordDays = N - 1;
     const soFar = [], lessonsSoFar = [];
-    let skill = 0, li = 0, pi = 0, ai = 0;
+    let skill = 0, li = 0, pi = 0, ai = 0, ti = 0, lk = 0;
     for (const d of days) {
       const t = d.tasks, k = `d${d.day}:`;
       if (d.day === N) {
@@ -682,10 +1075,15 @@
         t.push({ key: `${k}review`, type: "review", title: "Ôn tập từ vựng", sub: "10 câu trắc nghiệm về các từ đã học", min: 8, words: soFar.slice() });
       // Kỹ năng: xen kẽ nghe và nói
       if (skill++ % 2 === 0) {
-        const items = [0, 1, 2, 3].map((j) => listen[(li + j) % listen.length]); li += 4;
-        t.push({ key: `${k}listen`, type: "listen", title: "Nghe & chép chính tả", sub: "4 câu · nghe rồi gõ lại", min: 6, items });
+        if (talks.length && lk++ % 2 === 1) {
+          const talk = talks[ti++ % talks.length];
+          t.push({ key: `${k}listen`, type: "talk", title: `Nghe hiểu: ${talk.title}`, sub: `${talk.lines.length > 1 ? "Hội thoại" : "Bài nói"} · ${talk.questions.length} câu hỏi`, min: 6, talk });
+        } else {
+          const items = [0, 1, 2, 3, 4].map((j) => listen[(li + j) % listen.length]); li += 5;
+          t.push({ key: `${k}listen`, type: "listen", title: "Nghe & chép chính tả", sub: "5 câu · nghe rồi gõ lại", min: 7, items });
+        }
       } else {
-        const items = [0, 1].map((j) => phrases[(pi + j) % phrases.length]); pi += 2;
+        const items = [0, 1, 2].map((j) => phrases[(pi + j) % phrases.length]); pi += 3;
         t.push({ key: `${k}speak`, type: "speak", title: "Luyện nói", sub: items.map((p) => p.situation).join(" · "), min: 6, items });
       }
       // Luyện thi Aptis: mỗi ngày một dạng bài, xoay vòng đủ 5 kỹ năng
@@ -1013,6 +1411,7 @@
         if (!APTIS) return planView();
         return APTIS.startFromPlan({ testId: t.testId, pid: t.pid, back, onDone: mark });
       case "listen": return runListening(t.items, { title: `🎧 ${t.title}`, back, onFinish: mark });
+      case "talk": return runTalk(t.talk, { back, onFinish: mark });
       case "speak": return speakingList(t.items, { title: `🎤 ${t.title}`, back, onDone: () => { mark(); taskComplete(t); } });
       case "review": return runQuiz({
         title: `✅ ${t.title}`,
@@ -1212,6 +1611,14 @@
       ${g.notes && g.notes.length ? `<h2>⚠️ Lưu ý</h2>
       <div class="card"><ul class="notes">${g.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></div>` : ""}
 
+      ${g.mistakes && g.mistakes.length ? `<h2>❌ Lỗi sai thường gặp</h2>
+      <div class="card">${g.mistakes.map((m) => `
+        <div class="mistake">
+          <div>✘ <span class="wrong-s">${esc(m.wrong)}</span></div>
+          <div>✔ <span class="right-s">${enHTML(m.right)}</span></div>
+          <div class="hint">${esc(m.why)}</div>
+        </div>`).join("")}</div>` : ""}
+
       <div class="card" style="text-align:center">
         <p style="margin-top:0">Đã nắm được cấu trúc? Hãy làm bài để ghi nhớ nhé!</p>
         <button class="btn" id="practice">✍️ Bắt đầu luyện tập (${g.questions.length} câu) →</button>
@@ -1224,10 +1631,7 @@
       title: `Luyện tập: ${g.vi || g.title}`,
       intro: `<details><summary><b>📐 Xem lại cấu trúc</b></summary>${structureHTML(g)}</details>`,
       keepIntro: true,
-      questions: shuffle(g.questions).map((q) => {
-        const opts = shuffle(q.options.map((o, i) => ({ o, i })));
-        return { prompt: esc(q.q), options: opts.map((x) => x.o), answer: opts.findIndex((x) => x.i === q.answer), why: q.why };
-      }),
+      questions: shuffle(g.questions).map((q) => grammarQ(q, g)),
       onFinish: (score) => { markDone(g.id, score); addXP(Math.round(score * 15)); },
       again: () => grammarPractice(g, back),
       back,
@@ -1239,7 +1643,7 @@
       title: r.title,
       intro: `<div class="row" style="margin-bottom:10px"><button class="btn secondary small" id="readall">🔊 Nghe cả bài</button></div><div class="passage">${enHTML(r.text)}</div><p class="hint" style="margin-bottom:0">💡 Chạm vào từ bất kỳ để xem nghĩa; bấm "Dịch cả câu" để hiểu cả câu.</p>`,
       keepIntro: true,
-      questions: r.questions.map((q) => ({ prompt: esc(q.q), options: q.options, answer: q.answer })),
+      questions: r.questions.map((q) => ({ prompt: enHTML(q.q), options: q.options, answer: q.answer, why: q.why })),
       onFinish: (score) => { markDone(r.id, score); addXP(Math.round(score * 15)); },
       again: () => readingLesson(r, back),
       back,
@@ -1281,10 +1685,14 @@
         buttons.forEach((x) => { x.disabled = true; });
         buttons[q.answer].classList.add("correct");
         if (!ok) b.classList.add("wrong");
+        const rows = !ok && q.lesson ? structureRows(q.lesson) : [];
         document.getElementById("fb").innerHTML = `
-          <div class="${ok ? "ok" : "no"}">${ok ? "✔ Đúng rồi!" : "✘ Chưa đúng."}</div>
-          ${q.why ? `<div class="hint">${esc(q.why)}</div>` : ""}
+          <div class="${ok ? "ok" : "no"}">${ok ? "✔ Đúng rồi!" : `✘ Chưa đúng. Đáp án: <b>${esc(q.options[q.answer])}</b>`}</div>
+          ${q.full ? `<div class="fullsent">✅ ${enHTML(q.full)} <button class="btn secondary small" id="sayfull">🔊</button></div>` : ""}
+          ${q.why ? `<div class="why"><b>💡 Giải thích:</b> ${esc(q.why)}</div>` : ""}
+          ${rows.length ? `<details class="recap"><summary>📐 Xem lại cấu trúc: ${esc(q.lesson.vi || q.lesson.title)}</summary>${structureHTML(q.lesson)}</details>` : ""}
           <p><button class="btn" id="next">${i + 1 < questions.length ? "Câu tiếp →" : "Xem kết quả"}</button></p>`;
+        on("sayfull", () => speak(q.full));
         on("next", () => { i++; render(); });
         document.getElementById("next").focus({ preventScroll: true });
       }));
@@ -1310,24 +1718,6 @@
   }
 
   // So sánh câu đúng với câu người học gõ/nói (căn chỉnh theo dãy con chung dài nhất)
-  function compareWords(target, attempt) {
-    const t = normalize(target).split(" ");
-    const a = normalize(attempt).split(" ").filter(Boolean);
-    const dp = Array.from({ length: t.length + 1 }, () => new Array(a.length + 1).fill(0));
-    for (let x = t.length - 1; x >= 0; x--)
-      for (let y = a.length - 1; y >= 0; y--)
-        dp[x][y] = t[x] === a[y] ? dp[x + 1][y + 1] + 1 : Math.max(dp[x + 1][y], dp[x][y + 1]);
-    const matched = new Set();
-    for (let x = 0, y = 0; x < t.length && y < a.length;) {
-      if (t[x] === a[y]) { matched.add(x); x++; y++; }
-      else if (dp[x + 1][y] >= dp[x][y + 1]) x++;
-      else y++;
-    }
-    const out = target.split(/\s+/).map((w, k) => `<span class="${matched.has(k) ? "ok" : "miss"}">${esc(w)}</span>`).join(" ");
-    return { html: out, ratio: t.length ? dp[0][0] / Math.max(t.length, a.length) : 0 };
-  }
-
-
   // ---------- Chạm để dịch (song ngữ) ----------
   // Tiếng Anh → tiếng Việt: tra từ điển có sẵn trong ứng dụng trước, không có thì dịch tự động (cần mạng).
   // Tiếng Việt → tiếng Anh: dùng câu tiếng Anh gốc đi kèm (nếu có), không thì dịch tự động.
@@ -1351,6 +1741,12 @@
     ran: "run", sat: "sit", stood: "stand", slept: "sleep", built: "build", lent: "lend", led: "lead", drove: "drive",
     driven: "drive", flew: "fly", flown: "fly", wore: "wear", worn: "wear", overcame: "overcome", undertook: "undertake",
     children: "child", people: "person", men: "man", women: "woman", better: "good", best: "good", worse: "bad", worst: "bad",
+    rang: "ring", rung: "ring", drew: "draw", drawn: "draw", rose: "rise", risen: "rise", held: "hold", shown: "show", struck: "strike",
+    woke: "wake", woken: "wake", became: "become", heard: "hear", hung: "hang", threw: "throw", thrown: "throw", swam: "swim",
+    sang: "sing", sung: "sing", rode: "ride", ridden: "ride", hid: "hide", hidden: "hide", froze: "freeze", frozen: "freeze",
+    shook: "shake", meant: "mean", dealt: "deal", sought: "seek", fought: "fight", stuck: "stick", fled: "flee", arose: "arise",
+    arisen: "arise", withdrew: "withdraw", fed: "feed", laid: "lay", lay: "lie", lain: "lie", bit: "bite", bitten: "bite",
+    mice: "mouse", feet: "foot", teeth: "tooth", lives: "life", wives: "wife", knives: "knife", leaves: "leaf",
   };
   function lemmas(word) {
     const w = word.toLowerCase().replace(/’/g, "'").replace(/'s$/, "").replace(/^'+|'+$/g, "");
@@ -1369,6 +1765,8 @@
     }
     if (w.endsWith("est")) c.push(w.slice(0, -3), w.slice(0, -2));
     if (w.endsWith("er")) c.push(w.slice(0, -2), w.slice(0, -1));
+    if (/ie(r|st)$/.test(w)) c.push(w.replace(/ie(r|st)$/, "y"));
+    if (/(.)\1(er|est)$/.test(w)) c.push(w.replace(/.(er|est)$/, ""));
     if (w.endsWith("ly")) c.push(w.slice(0, -2), w.slice(0, -3) + "le");
     return [...new Set(c.filter(Boolean))];
   }
@@ -1382,6 +1780,15 @@
       const cw = typeof COMMON_WORDS === "undefined" ? null
         : [word.replace(/’/g, "'"), ...ls].map((l) => COMMON_WORDS[l] || COMMON_WORDS[l.toLowerCase()]).find(Boolean);
       if (cw) found.push({ word: word === "I" || COMMON_WORDS[word] ? word : (ls.find((l) => COMMON_WORDS[l]) || word.toLowerCase()), ipa: "", type: "từ thông dụng", vi: cw, level: "A1" });
+      else if (typeof DICT_EXTRA !== "undefined") {
+        const l = ls.find((x) => DICT_EXTRA[x]);
+        if (l) found.push({ word: l, ipa: "", type: /^\(tên|^\(địa/.test(DICT_EXTRA[l]) ? "tên riêng" : "từ điển", vi: DICT_EXTRA[l], level: "" });
+      }
+    }
+    // Từ ghép có gạch nối (forty-five, hard-working): tra từng phần rồi ghép nghĩa
+    if (!found.length && word.includes("-")) {
+      const parts = word.split("-").filter(Boolean).map((x) => lookupLocal(x)[0]);
+      if (parts.length > 1 && parts.every(Boolean)) found.push({ word, ipa: "", type: "từ ghép", vi: parts.map((x) => `${x.word}: ${x.vi}`).join(" + "), level: "" });
     }
     if (sentence) {
       for (const m of MULTI) {
@@ -1445,7 +1852,7 @@
         <button class="btn secondary small" data-speak="${esc(word)}">🔊</button></div>
       <div class="tr-body">${local.length
         ? local.map((v) => `<div class="tr-item"><b>${esc(v.word)}</b> <span class="hint">${v.ipa ? esc(v.ipa) + " · " : ""}${esc(v.type)}</span>
-            <span class="tag">${v.level}</span><div class="tr-mean">${esc(v.vi)}</div></div>`).join("")
+            ${v.level ? `<span class="tag">${v.level}</span>` : ""}<div class="tr-mean">${esc(v.vi)}</div></div>`).join("")
           + `<div class="hint tr-src">📗 Từ điển EnglishEasy</div>`
         : `<div class="tr-mean" id="tr-auto">⏳ Đang dịch…</div><div class="hint tr-src">🌐 Dịch tự động (MyMemory)</div>`}</div>
       ${sentence && sentence.split(/\s+/).length > 1 ? `
